@@ -38,6 +38,13 @@ Server replay parts downloaded in 2026-10 (game 2.59) have `magic`
 `0x00018C1C` (`1C 8C 01 00` on disk). See 2.1 for the compression change that
 came with it. [verified, 2026-10]
 
+Version history: `0x00018C0B` (zlib stream), `0x00018C1C` (game 2.59, zstd
+stream), `0x00018C28` (dev server, 2026-10), `0x00018C2D` (2026-11, upstream
+parser update). In `0x00018C2D` a ground vehicle sync has one extra bit after
+the drive bytes, and the ECS has a new component `active_protection_system`.
+A parser built for `0x00018C1C` cannot read `0x00018C2D` replays. [observed,
+2026-11, from the upstream parser change; not re-checked on new replays]
+
 ### 1.2 The fixed header (1234 bytes)
 
 Every `.wrpl` file, finished or live, starts with a packed C struct of exactly
