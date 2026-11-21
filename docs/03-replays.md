@@ -26,9 +26,10 @@ A `.wrpl` file starts with two `uint32` values:
   are `E5 AC 00 10` (little-endian). Every parser checks these four bytes. Do
   not confuse it with the next field.
 - `magic` at offset 4. This is the format version, and it changes each major
-  game version. The current value is `0x00018C1C` (game 2.59, see below). The
-  value before it was `0x00018C0B`. `WrplReplayParser` calls it `CURR_MAGIC`.
-  The dev-server value is `0x00018C0A`.
+  game version. The newest value seen is `0x00018C2D` (2026-11, see below). The
+  game 2.59 value was `0x00018C1C`. The value before it was `0x00018C0B`.
+  `WrplReplayParser` calls it `CURR_MAGIC`. Dev-server values seen:
+  `0x00018C0A` and `0x00018C28`.
 
 The C++ and Go parsers check `magic == CURR_MAGIC` and reject an unknown
 version.
@@ -47,7 +48,7 @@ authority. The struct uses `#pragma pack(push, 1)`, so there is no padding.
 | Offset | Type | Field | Meaning |
 |---|---|---|---|
 | 0 | `uint32` | `header` | File identifier `0x1000ACE5`. |
-| 4 | `uint32` | `magic` | Format version (`0x00018C1C`; before it `0x00018C0B`). |
+| 4 | `uint32` | `magic` | Format version (`0x00018C2D` newest; `0x00018C1C` game 2.59; `0x00018C0B` before it). |
 | 8 | `char[128]` | `level_path` | Level asset path, for example `levels/avg_guadalcanal.bin`. NUL-terminated. |
 | 136 | `char[260]` | `mission_file` | Mission `.blk` path. |
 | 396 | `char[128]` | `mission_name` | Mission or game-mode name. |
