@@ -348,3 +348,36 @@ generated name.
   could make an account post in a battle chat from outside the game client
   while that account was in a match. The method and the fix date are not
   known.
+
+## Official changelog (patch notes)
+
+[verified 2026-11, fetched with plain HTTP GETs]
+
+- Index: `https://warthunder.com/en/game/changelog/` with `?page=N`, 12 cards
+  per page. The entry URL is `/en/game/changelog/current/<id>`. The id is a
+  sequential integer, not the game version. The version appears only in the
+  title ("Update 2.61.0.26"). Titles also take the forms
+  `Server Update DD.MM.YYYY` (no version) and `War Thunder "<Name>" - Changelog`
+  (a major update). The index goes back to 2013 (1.37, id about 330).
+- The major update card is pinned first on page 1, so the index is not in strict
+  date order.
+- Entry HTML: title `div.content__title`, date `div.article-meta`, body
+  `section.section--narrow.article`. Sections are `<h2>` + `<ul><li>`. An item is
+  `<strong>Subject</strong> — text`, with an em dash after the subject. The map
+  section name varies ("Locations and Missions", "Location and mission
+  updates", ...). Entries from 2020 can have no headings at all.
+- There is no RSS or JSON feed on the site (`/en/rss`, `/en/news/rss` return 404).
+  The forum (Discourse) category `official-news-and-information` (id 7) carries
+  the same patch notes: `/c/official-news-and-information/7.json` lists the topics and
+  `/t/<id>.json` returns the post HTML (`cooked`) with the same h2/ul layout.
+- Map-change lines start with the display name, which may be a location name or
+  a mission-family name (`missions_versus.csv` `<key>/name`, for example
+  "Ardennes", "Advance to the Rhine"). Some do not match the game's text
+  ("Gold Quarry" vs "Golden Quarry"). Grid squares are quoted per mission
+  ("D2, viewed from the Domination mission"). In a two-month sample (29 entries)
+  there were 19 ground-map lines, 4 with a grid square, and none with a height value.
+- Site robots.txt allows `/*/game/*` and `/*/news/*`. The forum robots.txt
+  disallows `/search` and the `.rss` routes. The Gaijin Terms of Service (updated
+  2026-08-17) clause 4.3.5 forbids scraping or processing site text for any
+  AI/LLM tool without written permission. Clause 4.3.2 forbids copying or
+  publicly displaying site material.

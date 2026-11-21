@@ -177,6 +177,18 @@ The install version is in `warthunder.yup`, a bencoded file. The first
 `7:version` key is followed by `<length>:<version>`, for example
 `7:version9:2.61.0.11`.
 
+The `.yup` is a torrent-style manifest. The top-level dict holds `created by`
+(`yupgen version ...`), `creation date`, `info`, `scilauncher2` and `yup`.
+`info` holds `name`, `piece length`, `pieces`, `version` and `files`. Each
+`files` entry holds `path` (a list of path segments, for example
+`["levels", "avg_rheinland.bin"]`), `length`, `mtime` and a 20-byte `sha1`.
+The install also keeps `warthunder_old.yup`, the manifest of the previous
+version (seen: old 2.61.0.26, current 2.61.0.33). Comparing the `sha1` of the
+`levels/*.bin` entries of the two manifests shows which level files a patch
+changed (none of the 162 level files changed between those two builds). Only
+the one previous manifest is kept, and the old file contents are not kept.
+[verified, 2026-11]
+
 ---
 
 ## 2. Dagor BLK / DataBlock binary format
