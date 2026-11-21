@@ -778,6 +778,23 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   and the 4-bit designation count. All 233,534 ship states of 3 naval
   battles decode to the end. A ship sends no alive bit: the 2 bits are 0 on
   every live ship. [verified, 2026-10]
+- The same holds on version `0x00018C2D`: all 7,123,083 ship
+  states of 5 naval battles (arcade, realistic, coastal boats, enduring
+  confrontation) decode to the last byte when the reader takes exactly 2
+  bits after the ship block, both 0, before the turret-angles bit. A reader
+  that takes the 3 bits that a tank sends there (2 flag bits and the drive
+  bit) misreads 40 to 85% of the ship states of a battle. The 2 bits are
+  bitwise the same as the drive bit and the sub-vehicle bit of a tank with
+  both at 0, so the data alone does not tell which pair the ship omits.
+  [verified, 2026-11]
+- Naval random battles use `gamedata/missions/cta/ships/` missions on
+  `avn_*` levels and on `dover_strait`, `midway`, `guadalcanal` and
+  `air_denmark`. An `*_N2M` mission (enduring confrontation) can run over
+  2 hours. On it the `MPlayer` variable `dummyForSpawnDelayTimes` (id 30)
+  is longer in the stream than a `uint16` vector reader takes (field size
+  120 to 2,496 bits; the reader takes 40 to 184 bits). Skip it by its field
+  size. The mismatch did not occur in the 4 shorter naval battles.
+  [verified, 2026-11, 1 battle, 6,126 records]
 - The ship block: [verified, 2026-10, 233,534 ship states]
   - Bytes s3 and s4 are always equal: the throttle (127 stop, 254 full
     ahead, 0 full reverse). Byte s5 is the rudder (127 centre). The four
