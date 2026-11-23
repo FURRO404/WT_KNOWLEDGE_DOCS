@@ -727,6 +727,17 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
 - The state uses Dagor net delta compression with 32 history slots and a
   13-bit packet number. A full state comes as plain bytes. A partial state is
   the XOR of a base state and an "rle0ki" stream.
+- The rle0ki stream is a list of 4-bit codes, low nibble first, and ends
+  with a parity byte (222 = both nibbles of the last byte are used, 111 =
+  only the low one). The unit is 2 bits. A code is two units: the first
+  picks the kind, the second is its argument. Kind 0 is 3 to 6 zero units,
+  kind 3 is 7 to 10 zero units, kind 2 is one literal unit, kind 1 is one
+  literal unit followed by a second code of two literal units (when the
+  first literal is 0 and the second code is 0, that code is 39 zero units
+  instead). So the byte 0xFF is 40 zero bits. In one 2.4 h naval battle
+  0xFF was 47 % of all stream bytes; a stream was 53 bytes on average and
+  decoded to 168 bytes (4.83 M streams). In one ground battle the averages
+  were 19 and 60 bytes (0.83 M streams). [verified, 2026-11]
 - A bit before the state tells if it is delta-compressed. A compressed state
   is a block with its own length. A reader can skip a state that it cannot
   decode, or whose base packet is missing, and still read the aim point, the

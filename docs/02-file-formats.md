@@ -157,7 +157,7 @@ document). The groups are:
 | `lang.vromfs.bin_u`       | localization (`lang` folder)                           |
 | `lang_extra.vromfs.bin` (install only, from 2.61) | `base/lang/credits.txt.blk` and the EULA texts (`eula*.txt.blk`, `pix_eula*.txt.blk`). No CSV tables. |
 | `regional.vromfs.bin_u`, `regional-lang.vromfs.bin_u` | region-specific data and text |
-| `mis.vromfs.bin_u`        | missions                                               |
+| `mis.vromfs.bin_u`        | missions. Top-level directories (install of 2026-11): `gamedata/missions` (only 5 files there, e.g. `small_mission.blk`), `loadingbg` (about 250 `login_layer_*.blk` loading screens), `video` (`movies.blk` and `.sub.blk` subtitles), `worldwar_bg` (`*_wwmap.blk`). About 8 MB packed, 16 MB decoded. Level and mission blk files of normal battles are not in it. |
 | `tex.vromfs.bin_u`, `atlases.vromfs.bin_u`, `images.vromfs.bin_u` | textures and UI images |
 | `webUi.vromfs.bin_u`      | web UI                                                 |
 | `wwdata.vromfs.bin_u`     | world war data                                         |
