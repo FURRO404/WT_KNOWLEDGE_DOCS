@@ -962,3 +962,56 @@ flight path misses most real gun solutions. [verified, 2026-10 data]
 at 40–50 m/s, 1.78 g at 50–60 m/s and 2.21 g at 60–70 m/s (97th
 percentile). The path turns at most about 23–28°/s at every speed from 40 to
 130 m/s. [verified, 2026-10 data]
+
+---
+
+## 7. Ground mobility, crew skills and spawn cost inputs
+
+From the datamine, 2026-11. The key names are checked. The runtime use is
+checked only where this section says so.
+
+### 7.1 Speed and terrain
+
+- Unit file `VehiclePhys`: `engine.horsePowers`, `engine.maxRPM`, and
+  `mechanics.gearRatios.ratio[]` (negative is reverse, 0 is neutral),
+  `mainGearRatio`, `sideGearRatio`, `driveGearRadius` (m).
+- The top-level `maxFwdSpeed` and `maxRevSpeed` are 75 and 10 on almost every
+  tank. They are not the player speeds.
+- The gear speed in m/s is `maxRPM / 60 * 2 * pi * driveGearRadius /
+  (|ratio| * mainGearRatio * sideGearRatio)`. The highest forward and reverse
+  values fit known vehicles. **Not tested in game.**
+- `config/physmat.blkx` `InteractPropsList.tankTrack` and `.wheel` give each
+  surface `fk` (grip multiplier) and `rollingFrictionK`. Track / wheel
+  examples: soil 1.0, 0.055 / 1.0, 0.045; road 0.9, 0.05 / 1.0, 0.0166; ice
+  0.1, 0.045 / 0.15, 0.02.
+
+### 7.2 Reload, turret and crew data
+
+- The best cannon reload is `1 / shotFreq`. `shotFreq` on the unit's weapon
+  entry overrides the weapon file. It equals `wpcost.reloadTime_cannon` on 996
+  ground units; the units that differ are missile vehicles.
+- An autoloader has `autoLoader: true` or `wpcost.primaryWeaponAutoLoader`. The
+  game text says that the loader skill does not change its reload rate.
+- `char.vromfs.bin` `config/rank.blkx` `crew_parameters.tank_crew` gives each
+  value at the lowest and the highest skill:
+  - loader `loadingTimeMult` 1.3 to 1.0
+  - gunner `targetingSpeedYawMult` and `targetingSpeedPitchMult` 0.7 to 1.0
+  - driver `gearChangeTime` 1.0 to 0.1 s, `brakesTau` 0.1 to 0.05
+  - driver `maxForwardSpeed` and `maxBackSpeed` 1.0 to 1.0 (the skill does not
+    raise top speed)
+  - all crew `visionSpottingDistanceMultiplier` 0.45 to 1.0
+- `config/crew_skills.blkx` holds the level costs and, in `crew_skills_calc`,
+  a `pow_coef` per skill. The shape of the curve from level to value is not
+  known.
+- The unit file also holds the turret and gun rates (`speedYaw`, `speedPitch`,
+  section 4.1) and `gunStabilizer`. The formulas that use the reload,
+  stabilizer and skill fields are not traced in the client.
+
+### 7.3 Spawn point cost inputs
+
+- `config/warpoints.blkx` `respawn_points` has `base_respawn_points_coef` 450,
+  `TankHistorical.respawn_cost_mul_by_exp_class` (`exp_tank` 0.34,
+  `exp_heavy_tank` 0.36, `exp_tank_destroyer` 0.30, `exp_SPAA` 0.25),
+  `br_diff_mul_Tank` 0.33, `max_br_diff` 1.0 and `spawn_pow` 1.0. Rounds add
+  `spawnCostMul` in `wpcost.blk`. The final formula is in native code and is
+  **not known**.

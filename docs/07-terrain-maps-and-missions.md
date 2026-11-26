@@ -880,6 +880,70 @@ uses the `wpcost` damage values, the bdt health table of 6.2, and
 
 ---
 
+## 7. Mission rules: ground battles
+
+Checked against the datamine mission files, templates and ground replays,
+2026-11. Each item says how far it is checked.
+
+### 7.1 Modes
+
+- The mission `postfix` names the mode: `_Dom` (Domination), `_Conq1` to
+  `_Conq4` (Conquest), `_Bttl` (Battle), `_Bto` (Break), `_DBttlA/B`
+  (Defence), `_CnvA/B` (Column). `_aadefa/b` and `_deepdefa/b` are two more
+  defence variants. [verified data]
+
+### 7.2 Shapes, spawns and difficulty
+
+- A `Box` area is the unit cube (-0.5 to 0.5) scaled by the rows of `tm`. The
+  radius of a `Cylinder` is the length of row 0; it matches the zone radius in
+  replays. [verified]
+- A tank spawn slot is a `Sphere` area with a row length of 10. The slots are
+  in `area_squad` groups of 16. Row 0 of `tm` is the facing. [read from data;
+  the use of row 0 is an inference]
+- Area names take the suffix `_arcade`, `_realistic` or `_hardcore`. A missing
+  `_realistic` or `_hardcore` name falls back to `_arcade`. [read from
+  templates]
+- The playable area is the target of `missionBattleArea`, minus the
+  `battlearea_exclude_squad` shapes (both teams), minus the enemy
+  `t1_killarea` / `t2_killarea` squads. [read from data and templates, not
+  checked in game]
+- `gameparams.blkx` has `maxTimeToReturnToMapForTanks` 25 (s) and
+  `killDistFromBattleAreaForTanks` 5 (m). [verified keys; the meaning is an
+  inference]
+
+### 7.3 Capture and tickets
+
+- The capture time is `gameplay.blkx` `cta.ctaZoneCaptureTime` (15 s) times the
+  zone `timeMultiplier` (1.5 in Domination, Conquest and Break; 10 in Battle).
+  A full capture took 22.5 s in 4 realistic replays. The effect of more tanks
+  in the zone is not measured.
+- Start tickets are the mission `scoreLimit`. A ground death costs
+  `cta.ctaDeathTicketPenalty` (100) times the mission `deathPenaltyMul`.
+- Realistic Domination: the team with fewer zones loses 28 tickets
+  (`cta.ctaCaptureZoneDominationPenalty`) about each 0.98 s. The step was the
+  same for a lead of 1, 2 and 3 zones. [1 replay, 430 ticks]
+- Battle: while the enemy holds your zone, you lose 10% of the score limit each
+  second (`bttl_template`). [read from the template, not measured]
+- Break: after the whole zone chain of a team falls, it loses 2% of the score
+  limit each second (`bto_template`). [read from the template, not measured]
+
+### 7.4 Object destruction
+
+- `aces.vromfs.bin` `config/rendinst_dmg.blkx` holds destruction and
+  bullet-stop data per rendinst pool name (12,053 `dmg` entries): `immortal`,
+  `destructionImpulse`, `stopsBullets`, `destroyedModelName`, `material`,
+  `dmPreset`. It also has `DamageParts` armor per material and `default_tree`.
+  [verified keys; the meaning is an inference]
+
+### 7.5 Fine terrain around the ground battle area
+
+- On 53 of 56 ground levels the HM2 heightfield covers the playable area. On
+  Arctic the battle box goes 81 m past it. Only 21 of 56 levels also hold 500 m
+  around the playable area inside HM2. Past HM2, use the full-map field
+  (section 1.3). [measured]
+
+---
+
 ## Repository status
 
 - The raw-format decode notes in this file stay accurate; verify a file/line
