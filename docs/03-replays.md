@@ -1014,6 +1014,21 @@ plus `NetMsg`. Engine classes keep the name of the engine source.
   (`00 00` in 4,658 messages, `ff ff` in 2,070, other values in a few).
 - `EventDamagePartRestoredNetMsg` (repair) has the same two ids, then a
   `float` (the restored part HP fraction, for example 0.7 or 1.0).
+- `EventRepairSystemNetSyncNetMsg` goes to the unit entity. Its body is 13
+  bytes: `uint32` 0, `float` start delay, `float` remaining repair time in
+  seconds, then one byte (`00` or `80`). [verified, 60,679 of 60,679
+  messages in 80 ground battles of game 2.61, 2026-11]
+  - When repair is pressed it sends delay 1.5 and remaining -1.
+  - After the delay the remaining time counts down by 1 s each second and
+    is sent about every 0.5 s. It reaches 0 at the same millisecond as the
+    last `EventDamagePartRestoredNetMsg` of that repair.
+  - This times a tank's field repair from the replay
+    ([08 §3.8](08-vehicles-and-models.md#38-ground-field-repair-time)).
+- The 2.59 part name list does not fit game 2.61 as is. In 2.61 replays the
+  global ids were 6 higher from `transmission_dm` (2.59 id 912) on, and 8
+  higher from `gun_barrel_dm` (2.59 id 1366) on; `engine_dm` (858) was
+  unchanged. This matched the repair times of the restored parts. Build the
+  list from the BLK of the same game version. [probable, 2026-11]
 - The local part id is always smaller than the part count of the same
   vehicle in 0xF0C2 (7,942 of 7,942). On one vehicle a local id always has
   the same global id (2,123 of 2,123 pairs). The same global id occurs on

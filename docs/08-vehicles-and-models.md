@@ -540,6 +540,64 @@ part; bit 0 is "broken". A destroyed (black) barrel did not set bit 0, so
 that state is stored somewhere else, not yet found. [partly verified,
 2026-11]
 
+### 3.8 Ground field repair time
+
+The tank field repair is daScript, so the rule can be read in the datamine:
+`game.vromfs.bin/gamecommon/unit/repair_system.das` and
+`repair_system_common.das`. [verified from source and in 2.61 server
+replays, 2026-11]
+
+- The parts and their values come from `config/damagemodel.blk`
+  `repairTanks`: per part `speed` (default 1), `partRepairHp` (top-level
+  default 0.7), `hpForRepair` (default 0), `serially`, `completely`,
+  `modRequired` (default true), `onlySurfaceRepair`. [verified, source]
+- A part can be repaired when its relative hp is at or below `hpForRepair`.
+  With the default 0 only a destroyed part is repaired. [verified, source]
+- Repair speed `S` = tool kit `speedMultiplier` (product of all such keys in
+  the mod effects; `tank_tool_kit` has none in `effects`, 1.1 only in
+  `upgradeEffect` and `overdriveEffect`) x a free or consumable tool kit
+  factor (native) x the difficulty `tankRepairSpeed` (RB/SB 3.5, AB 5.0) x
+  the crew repair factor. On a repair point it also takes
+  `tankRepairOnBaseMul`. [verified, source]
+- Time of one part = (part hp x `partRepairHp` - current hp) / (part `speed`
+  x `S`). The hp is the absolute `hp` of the part in the unit's
+  `DamageParts` (a part with no own `hp` takes its group's). [verified,
+  source and replays]
+- All parts repair at the same time. The repair time is the longest part
+  time; each part is restored as soon as it reaches its target. Parts with
+  `serially` would be summed and done one at a time; no stock `repairTanks`
+  entry sets `serially`. In 107 of 139 replay repairs with two or more
+  destroyed parts, every part gave the same `S` within 5 %, tracks included
+  (300 hp x 0.7 / 1.7). The first remaining time sent equals the time of the
+  last part restored. [verified, source and replays]
+- The start delay is `repairDelayTimerForTanks` (the `repairTanks`
+  `repairDelayTimer`, 1.5 s). [verified, source and replays]
+- `wpcost.blk` `maxDmPartRepairTimeSec` = floor of the largest part hp x
+  `partRepairHp` / `speed` of the unit. Examples: 140 = a track part of
+  300 hp x 0.7 / 1.5; 166 = a 250 hp barrel / 1.5 (KV-2, M109, Object 268).
+  [verified, data]
+- The crew menu value "maximum possible time to repair the tank"
+  (`fieldRepairTankFullRepairTime`) is `maxDmPartRepairTimeSec` /
+  `tankRepairSpeed` / the mean `fieldRepairSpeedMultiplier` of the five tank
+  roles (the client sums the five values and multiplies by 0.2).
+  `fieldRepairSpeedMultiplier` goes from 1.0 to 2.0 (`rank.blk`). With 140,
+  RB: 40 s at no skill, 20 s at full skill. With 166 at full skill it is
+  23.7 s. Players report "20 s aced" and about 24 s for the large-gun
+  tanks. [verified, client code]
+- Crew factor in battle (`crewRepairSpeedMultiplier`, native). In 351
+  replay repairs, `S` / 3.5 ran from about 0.7 to 2.5 (median 1.13).
+  Knocked-out crew lower it: median 1.26 with none out in the 90 s before the
+  start, 1.09 with one, 0.84 with two, 0.74 with three. A 2024 dev blog says
+  the mean over the crew counts, a knocked-out member counts as unskilled,
+  and health maps linearly to a factor of 0.5 to 1. A mean of skill factor x
+  (0.5 + 0.5 x health) with a knocked-out member at 1.0 x 0.5 fits these
+  numbers. [probable; the native code was not read. Values above 2.0 are
+  not explained (leadership or the tool kit upgrade?)]
+- Example, RB, full skill (2.0), parts from 0 hp: a 200 hp main barrel
+  19.0 s, a 50 hp barrel segment 4.8 s, the breech (150) 17.9 s, a turret
+  drive (250, to 0.7, speed 1.3) 19.2 s, the engine (100, speed 0.8) 17.9 s,
+  a track (300) 17.6 s. With all of them damaged the repair takes 19.2 s.
+
 ---
 
 ## 4. Turret traverse and gun elevation

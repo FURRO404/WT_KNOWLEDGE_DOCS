@@ -917,6 +917,13 @@ Checked against the datamine mission files, templates and ground replays,
   zone `timeMultiplier` (1.5 in Domination, Conquest and Break; 10 in Battle).
   A full capture took 22.5 s in 4 realistic replays. The effect of more tanks
   in the zone is not measured.
+- A zone the enemy fully holds goes back to neutral at the same rate, then is
+  captured: taking it costs twice the capture time. In 13 realistic Domination
+  replays the owned-zone drain had a median of 4.1 %/s (286 one-second
+  samples), the same as a neutral zone's capture (4.1 %/s, 492 samples), and
+  neutral to full took 22.3 s. Battle mode was not measured (no replay); by its
+  template one tank would need 150 s to neutralise and 300 s to take the enemy
+  zone. [measured in replays; Battle read from the template]
 - Start tickets are the mission `scoreLimit`. A ground death costs
   `cta.ctaDeathTicketPenalty` (100) times the mission `deathPenaltyMul`.
 - Realistic Domination: the team with fewer zones loses 28 tickets
