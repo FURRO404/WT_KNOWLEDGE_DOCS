@@ -907,6 +907,13 @@ Checked against the datamine mission files, templates and ground replays,
   `battlearea_exclude_squad` shapes (both teams), minus the enemy
   `t1_killarea` / `t2_killarea` squads. [read from data and templates, not
   checked in game]
+- `t1_killarea` holds the shapes around team A's spawns; the template applies
+  it as a kill area for team B (and the reverse). Most are `Cylinder`s with a
+  radius of 100 to 350 m. On large maps the centre is often outside the battle
+  area. For example, `falklands_bttl` (Darwin Hill) has radii of 237 to 338 m,
+  and the team A spawn slots are 180 to 256 m from the nearest centre. With
+  radius = row 0 length, every spawn slot is inside a kill area. With
+  radius = half of it, the slots would be outside. [read from data]
 - `gameparams.blkx` has `maxTimeToReturnToMapForTanks` 25 (s) and
   `killDistFromBattleAreaForTanks` 5 (m). [verified keys; the meaning is an
   inference]
