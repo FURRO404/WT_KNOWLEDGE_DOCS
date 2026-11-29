@@ -281,6 +281,30 @@ that the sensor detects. `WrplReplayParser`'s `PositionSync.cpp` decodes the
 same records and unpacks quantized fields with `netutils::UNPACKS<int16_t>` at a
 scale (for example `PI` for angles).
 
+**Aircraft sync record layout (game 2.61).** All 284,039 type 2 packets of
+115 battles (all modes) read to the last byte with this layout, and a
+re-encode gives the same bytes. [verified, 2026-11; layout from the
+decompiled client reader]
+- For each aircraft: a bit; when set, a varint uid follows (14 bits); when
+  clear, the uid is the last uid + 1. The uid `0x3FFF` ends the list. After
+  the list come three `float`.
+- Then a "hidden" bit. When it is set, no state follows. Else two flag bits;
+  when both are set, no state follows.
+- The state: a bit, a `uint32`, a bit, a bit that adds 3 bits, a 4-bit count
+  and that many bits; a zigzag varint weapon count, and for each weapon a
+  zigzag varint of rounds left, a zigzag count and that many zigzag values;
+  the position (3 `float`), a packed `uint32` attitude, a packed `uint32`
+  velocity; an align to a byte and 7 bytes; an engine count (`uint8`, at most
+  15) and for each engine {bit, `uint8`, `int16` when the bit is set, bit and
+  `int8` when set, `uint8`, `uint8`}; a sensor count (`uint8`, at most 8), the
+  sensor records and a `uint8` when the count is not 0; a countermeasure
+  count (`uint8`, at most 2), 2 bytes each and a `uint8` when the count is
+  not 0; a 4-bit target count (at most 8) with the designation records; a
+  bit and two `uint16`; a bit and a seeker block (`uint32` bit count and the
+  bits).
+- The weapon count is zigzag: a reader that takes it as a plain varint reads
+  twice the count and fails.
+
 **Aircraft attitude from the orientation samples.** Replay tracks give an
 aircraft's yaw, pitch and roll in radians for each position sample. In world
 axes (`x` east, `y` up, `z` north):
@@ -782,6 +806,16 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   kills and hits for the time that the client replay covers. A client replay
   ends early when its author leaves the battle. [verified, 2026-10, 48
   battles]
+- In game 2.61 the drive block (the bit before the two track speeds) holds
+  one more bit after the four `int8`. The client reads a sensor list only
+  when the sensor count is 1 to 4 (the `uint8` after the records too), the
+  countermeasure records only when the count is 1 or 2, and the designation
+  records only when the 4-bit count is at most 8. With these rules all
+  39,385,626 vehicle states of 115 battles (ground, naval, air and server
+  replays) read to the last byte; a reader without the drive bit and these
+  rules read 5.6% of them. The client reads nothing after the designation
+  list. The padding bits of the last byte are not always 0 (5.7% of states).
+  [verified, 2026-11; from the decompiled client reader]
 - Ships use the same record. Their state adds a ship block after the engine
   byte. After the ship block a ship sends 2 bits (always 0), then the same
   tail as a tank: the turret-angles bit, the "player in vehicle" bit, one
@@ -932,6 +966,53 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
 | `0x24` | Entity creation | 0.11% |
 | `0x25` | Entity creation, LZ4 | 0.45% |
 | `0x26` | Entity destruction | 0.01% |
+
+**ECS creation, replication and destruction bodies (`0x22` to `0x26`).**
+The layout follows the open Dagor `daECS/net` code (`connection.cpp`,
+`serialize.cpp`). All 536,248 such packets of 115 battles of game
+2.61 (server and client replays, all modes) read to the last byte, and a
+re-encode of every read value gives the same bytes. [verified, 2026-11]
+- The `0x21`, `0x23` and `0x25` bodies are raw LZ4 blocks (no frame header).
+  The block inflates to at most 8 times its size.
+- Creation: `uint8` count − 1, then for each entity: the entity id, a varint
+  block size in bytes, and the block. The block starts with a varint template
+  id. The server sends each template once, in id order: a varint-length name,
+  a `uint16` component count, and for each component a varint server
+  component index. The first time an index appears, a `uint32` name hash and
+  a `uint32` type hash follow (both FNV-1a 32 of the name). Then come new
+  object keys (zero-terminated string and a 10-bit key index, until an empty
+  string), the count of sent components (`uint8`, or `uint16` when the
+  template has 256 or more components), an align to a byte, and for each sent
+  component a `uint8` step (the first is the index, later ones add step + 1)
+  and its value. The block is padded to a whole byte.
+- Replication (after a `int32` send time): `uint16` sequence, then repeated
+  {bit 1, entity id, varint block size, repeated {bit 1, varint server
+  component index, value}, bit 0}, and bit 0 at the end. The block size
+  counts from the bit after the varint, so the block does not start on a
+  byte boundary.
+- Destruction: `uint8` count − 1, then the entity ids.
+- Values are read by type: plain types at their size (`bool` is 1 bit),
+  `ecs::string` zero-terminated, lists as a varint count and the items,
+  `ecs::Object` as a varint count and per item a key (bit 1: a string, bit 0:
+  a 10-bit index of an earlier key) and a `uint32` type hash with the value,
+  `*StorageComponent` as a varint bit count and the bits. A multi-bit read of
+  fewer than 32 bits, such as the 10-bit key index, takes a whole byte first
+  and then the remaining bits.
+- The component named `transform` has its own form: an "orthonormal" bit,
+  then a 62-bit packed rotation and a scale bit (with a `float` when set), or
+  nine `float`; then the position as three `float`.
+- The store projectile types `Rocket`, `Payload`, `Bomb`, `Torpedo` and
+  `Jettisoned` have a fixed layout: varint, owner and second entity id,
+  `uint8`, two `uint32` (the second is a weapon reference), launch position
+  (3 `float`), a quaternion (4 `float`), launch velocity, one more vector, two
+  `uint8` (the second is the shell type), the release time (`float`), a
+  `uint32`, two vectors, a `uint8`, a `float`, three bit blocks (`uint16` bit
+  count, then the bits rounded up to a byte) and a 16-byte tail. Older parser
+  code reads only 14 bytes of that tail.
+- In one sample of battles, 38 component types and 328 named components
+  occurred (17 more name hashes are not in the public table).
+- The entity messages `0x20` and `0x21` (54% of the type 6 bytes) still need
+  a layout for each message class.
 
 **ECS entity messages (`0x20`, `0x21`).** These carry the game's network
 events. [verified, 2026-10, 51,157 messages]
@@ -1114,6 +1195,37 @@ time. [verified for the repeats, 2026-10]
   tanks: 1,344 bits, 8,334 times.
 - The damage-state objects (types 16, 17) send variable 3 (a flag byte, a
   `uint16` count, then the entries) and variable 4 (38 bits, not decoded).
+
+**Reflection variable names and coders.** Each variable is registered in the
+client by a call that passes the variable meta, the persistent id, the name,
+the flags and the bit count. The meta holds the id (`u8` at 0), flags (`u16`
+at 2), bit count (`u16` at 4), name pointer (8), coder pointer (0x10) and
+next (0x18); the value follows at 0x20. So all names and ids can be read
+statically from the binary. [verified, game 2.61, 2026-11]
+
+- Id ranges follow the class level: base unit variables 2 to 64, level 2
+  (aircraft flight model, ground model) 67 to 129, level 3 (tank, ship) 132
+  to 195. Tanks and ships share level-3 ids with different meanings; ship
+  records carry ids 132, 133, 139 and 141 to 156, which tanks never send;
+  tank records carry 192 or 193.
+- More object types: 3 map object (visible flag + 3x4 float transform),
+  4 temporary zone, 5 mission zone (capture, bombing, rearm, pickup),
+  6 objective unit group, 8 timed objective, 9 and 10 units that send only the
+  base ids (air and naval modes), 18 a handler stub (value always `STUB`),
+  20 score and orders used, 21 team visibility. Type 11 objects: 0x5801
+  respawn state, 0x5804 `GeneralState`, 0x5808 team Elo.
+- Common wire forms: bool = 1 bit; strings = varint length + bytes; unit
+  references = `uint16` object id (0xFFFF none); ECS entity ids are packed in
+  16, 24 or 32 bits (bit 0 of the first `uint16` set = 16 bits; bit 1 set =
+  one more byte; else one more `uint16`).
+- Weapon type 25 variable 2: repeated {varint weapon index, varint n, n-bit
+  ammo-part mask}, ended by varint 0xFFFF. Tank ground-model id 126 (1,344
+  bits) is 24 x {`u8`, `u32`, `u8`, `u8`} rearm slots.
+- Checked against 6.7 million records: 418 of 426 seen (type, id) pairs
+  decode to their exact field size. Not decoded: effect emitters (type 13,
+  coder depends on the emitter class), game events (type 12), part of
+  `GeneralState` custom state, and a ship variable list (id 148).
+  [verified, 2026-11]
 
 **0xF09A and 0xF0CB.** They go to the damage-state object of a unit (type 16
 for aircraft, type 17 for ground models), always in pairs (24,002 each).
@@ -1578,6 +1690,63 @@ Thus a kill with no weapon is not always a crash or a shoot-down. A check for a
 near pass (tens of meters) in the second before the death finds these
 collisions. In about 700 TSS air duels, 4 more such kills were found.
 [verified on one battle in detail, 2026-10]
+
+### 2.9 How the client opens a replay
+
+Static analysis of the Linux client 2.61.0.44. [verified, static analysis,
+2026-11, unless marked otherwise]
+
+- **Command line.** The client reads Dagor-style options (`-name:value`,
+  `-name=value`, or `-name value`). `-replay:<path>` stores the path in the
+  setting `viewReplay`. At startup this takes the same branch as
+  `-benchmarkMode`, and the client then calls its replay start function with
+  that path. That this mode needs no login is probable, not proven.
+  `-replaysDir:<dir>` sets the folder of the replay list.
+- **Single file.** The player checks only the identifier `0x1000ACE5` and
+  `version == CURRENT_VERSION` (`0x00018C2D` in 2.61). On a mismatch it logs
+  `header.version (%u) != CURRENT_VERSION (%d)` and shows a message box. It
+  reads the settings BLK, and the results BLK when the `uint32` at 684 is
+  greater than 1233. It copies `stars` and `customWeather` (and
+  `isPreciseCollisionDetectionEnabled`) from the settings BLK into the mission
+  settings, so these values in the file control the time of day and weather of
+  the playback. No hash, signature or CRC check of the file was found.
+- **Parts.** To change segment, the player takes the folder of the current
+  file and opens `<folder>/%04d.wrpl` with the part number. The next part to
+  prefetch is `(part + 1 & ~1) + 1`, from the header `replay_part_number`. So
+  a folder of server parts plays from its `0000.wrpl`.
+- **Folder form.** A path that ends in `/` is a parted replay. The player
+  first reads `<path>meta.json`. The key `version` must equal the current
+  format version (else `incompatible replay protocol %d (expected %d)`). When
+  `game.endTime` is 0 (a battle in progress) it starts at the part
+  `lastKeyFrameId`, else at part 0. Other keys of this file are not known.
+- **Local HTTP control.** Beside the `/editor/fm_*` handlers of the local web
+  server (probably the 8111 server) the client has `GET /replay/status`
+  (answers `{"status":"%s", "version":%d}`) and `GET
+  /replay/start?uid=<own user id>&position=<0..9999>&url=<base>&timeline=0|1`.
+  The second plays `<base>/<position as %04d>.wrpl`. Both accept only
+  127.0.0.1. `/replay/start` refuses with `not logged in`, `game is loading or
+  in progress`, `replay playing is in progress`, `invalid user` or `bad
+  request`. So it needs a logged-in client in the hangar.
+- **Log lines.** Replay lines in the client log have the channel `REPL`:
+  `startPlayInternal '<path>'`, `ReplayPlayer::startPlayReplay(): room
+  sessionId:%llx file:'%s' ver:%u`, `replay initial loading started`,
+  `replay initial loading completed (%i) in %i ms`, and `applying
+  PT_ECS_MSG_ID_SYNC` for the type 8 packet. [verified, client log 2.61]
+  The client records to a temporary `__tempNNN.wrpl` first and saves the
+  `#<date>.wrpl` file in `Replays` later. [verified, client log 2.61]
+
+**Rebuilding a file.** The settings BLK and the results BLK (FAT, leading
+byte 0x01) re-encode byte for byte from the decoded tree only when the name
+map keeps its stored order. The name map is in the order the game added the
+names (child block names come between the parameters of the parent), not in
+the serialized order. The packet framing re-encodes byte for byte: every size
+prefix uses the smallest form. The zstd frame of a server part did not
+re-encode byte for byte with the reference zstd 1.5.7 at any level from -5 to
+19 (same frame flags: no content size, no checksum, window 2 MiB). A rebuilt
+file therefore needs a fresh zstd frame and is compared by the decompressed
+stream (checked on the 6 parts of one battle). Server parts carry the time in
+absolute milliseconds of the battle, so the packets of parts 0, 1, 3, 5, ...
+join into one continuous stream. [verified, 2026-11]
 
 ---
 

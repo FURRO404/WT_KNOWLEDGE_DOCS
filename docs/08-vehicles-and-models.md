@@ -221,6 +221,32 @@ Current library (2026-07-27): 1,103 tank meshes, 1,220 air meshes (1,124
 planes + 96 helicopters), 627 ship meshes, 8 benign failures. The whole
 `models/` tree is ~28 GB after brotli compression.
 
+### 1.11 Aircraft OBJ group names
+
+An aircraft OBJ is assembled, with all parts in place, in metres. +X is the
+nose, +Y is up and +Z is the right wing. One OBJ group per skeleton node. The
+names that recur on jets (checked on about 15 jets, 2026-11-25):
+
+- Airframe: `fuse` (fuselage, often with the intakes, LERX and nacelles),
+  `tail` (fixed fins and stabiliser roots), `wing_l` / `wing_r` (a swing-wing
+  or cranked jet can add `wing1_l` / `wing1_r`).
+- Control surfaces, one group each: `aileron_l/_r`, `flap_l/_r` (several flaps:
+  `flap1_l`, `flap2_l`, ...), `flaperon_l/_r`, `elevon_l/_r`, `slat_l/_r` (or
+  `slat1_l` ...), `elevator0` (left) / `elevator1` (right), `rudder` (single
+  fin) or `rudder0` / `rudder1` (twin fins, left / right), `airbrake_*`, and
+  `aileron_interceptor_*` (spoilers). On jets with an all-moving tail the
+  `elevator` group is the whole stabiliser panel.
+- Engines: `nozzle1_<n>` / `nozzle2_<n>` are the nozzle petals of engines 1
+  and 2. Other `nozzle<k>` groups (k >= 3) are small parts, not engine exits.
+- Canopy: the glass faces use a material with `glass` in its name. They are
+  in `fuse`, `cockpit` or a `blister<n>` group, depending on the model.
+- Gear: `gear_*` and `wheel_*` groups are stored in the retracted pose.
+- Not airframe: pylons and stores (`pylon_*`, launcher and bomb names),
+  `seat_*`, `optic*`, `chute*`, `hatch*`, `blind*`, `radiator*`, `antenna`,
+  `prop*`, and `*_sweep_lim` (wing-sweep limit helpers).
+- Some files put the whole aircraft in a single `@root` group. Another variant
+  of the same aircraft often has the named groups.
+
 ---
 
 ## 2. Camouflages and textures
@@ -426,6 +452,32 @@ edges. The resource holds no other per-triangle table, so a merged node mesh
 carries no plate id. Do not assume that a node name names the plate under the
 hit. Recover the plate from the layer geometry (thickness and position) or from
 a live capture.
+
+**Class id in the pack versus in the data.** In the 2.61 install every tank
+`<model>_collision` entry of the pack table has class id `0xACE50000`, but the
+resource bytes themselves start with the u32 `0xACE50003` (1,351 of 1,351
+tank collision resources). Trust the leading u32 of the data, not the table.
+After it comes a Dagor compressed block head: a u32 whose low 24 bits are the
+packed size and whose top byte is the method (`0x40` zstd, `0x00` stored; a
+few small non-vehicle resources are stored). The zstd frame is followed by
+padding up to the next resource, so cut the input to the size in the head
+before decoding. [verified, 2.61.0.37 install, 2026-11]
+
+**Finding a unit's collision resource.** The unit file's `model` names the
+model, and the resource is `<model>_collision`. Only about 46 % of ground units
+(587 of 1,263) have a pack named `<unit id>.grp` that holds it. The others sit
+in a pack of a related vehicle, so build an index of all
+`content/base/res/tanks/*.grp` name tables (pack heads only, a fraction of a
+second). Name lookups should ignore case. [verified, 2.61.0.37 install, 2026-11]
+
+**Plates are thin sheets.** In the collision mesh a plain armour plate
+(`body_front_dm`, `body_side_dm`, ...) is a closed sheet about 10 mm deep,
+whatever its `armorThickness`; on the Tiger H1 the 60 mm `body_side` and the
+100 mm `body_front` are both about 10 to 12 mm deep along the normal. Solid
+parts are modelled at full depth: the cast `turret_side` of the Tiger is 82 mm
+deep along the normal, equal to its `armorThickness`. This is why the game
+charges plain parts by the nominal value and SOLID parts by the chord (see
+`06-ballistics-and-armor.md` section 4.6). [verified, 2.61.0.12, 2026-11]
 
 Each node also carries `CollisionNode` behaviour flags: the u16 at `+6` of the
 node's 8-byte meta entry, which is also the u16 at `+8` of its 48-byte record.
@@ -633,6 +685,19 @@ per unit.
   +X is forward, +Y is up. Traverse rotates about Y at the head-bone origin.
   Elevation rotates about the lateral axis at the gun-bone origin.
 
+- **Collision parts.** The `*_dm` collision parts are posed by their own
+  skeleton, `<resource>_dm_skeleton`, which carries its own `bone_turret` and
+  `bone_gun`. A part traverses when its node lies under the head bone and
+  elevates when it lies under the gun bone. Part names do not tell you this.
+  On the M1A1, `turret_02_front_dm`, `turret_03_back_dm`, `turret_02_side_dm`
+  and `turret_02_top_dm` hang off the root, so they are hull plates. Many
+  turret add-ons (`ex_armor_*`, `ex_decor_*`, the turret ammo) are under
+  `bone_turret` with no "turret" in the name. On the T-80BVM, the autoloader
+  carousel (`ammo_body_*`, most `ammo_turret_*`, `autoloader_dm`) is under
+  `bone_turret`, so it turns with the turret. Some hull-front plates are
+  named `turret_0N_front_dm`. On both, the head-bone origin is the same in
+  the main and the `_dm` skeleton. [verified, 2026-11]
+
 ### 4.2 Articulation math
 
 Turret traverse and gun elevation reduce to a small set of angle operations on
@@ -696,6 +761,13 @@ Example: `us_m47_patton_II` has `economicRankHistorical` 19 (BR 7.3).
 - The vehicle ids of the TSS tournament site are the same unit ids. All 245
   ids in six sampled tournaments were in `wpcost.blk`. See
   [10-sre-tss-info.md](10-sre-tss-info.md). [verified, 2.58]
+- Unit ids in `wpcost.blk` keep their mixed case (`germ_pzkpfw_VI_ausf_h1_tiger`,
+  `cn_type_63_I`). The unit and weapon file paths inside `aces.vromfs.bin` are
+  lower case, as in the datamine, and the wiki uses lower-case ids. Weapon
+  paths in unit files are mixed case (`groundModels_weapons`).
+  About 108 of 1239 ground ids differ only by case, so match ids
+  case-insensitively. The `lang/units.csv` keys (`<id>_shop`) use the mixed case.
+  [verified, 2.61.0.12 datamine and 2.61.0.37 install, 2026-11]
 - `wpcost.blk` holds only the BR of its patch. For a BR at an earlier date, read
   the `char.vromfs.bin` of that patch.
 
@@ -733,6 +805,79 @@ with the class name, for example `MBT`.
 - Names can carry decoration glyphs: country markers (`▄`, `▀`), event and
   premium markers (`◊`), and Private Use Area characters. A renderer whose
   font cannot draw them must strip them.
+- Gun and round names are in `lang/units_weaponry.csv`. A gun's key is
+  `weapons/<weapon file name without .blk>`, for example
+  `weapons/75mm_m3_user_cannon` is `75 mm M3 cannon`. A round's key is its
+  `bulletName`, for example `75mm_m61` is `M61 shot`. Two weapon files can
+  have the same gun name (`75mm_m3_open_turret_user_cannon` is also
+  `75 mm M3 cannon`). [verified, lang.vromfs.bin 2.61.0.37, Nov 2026]
+
+## 5c. Research tree layout (`shop.blk`)
+
+`char.vromfs.bin/config/shop.blk` holds the research trees. The top blocks are
+`country_<nation>`, in the game's nation order (usa, germany, ussr, britain,
+japan, china, italy, france, sweden, israel). Each holds `army`,
+`helicopters`, `aviation`, `ships` and `boats`. [verified, 2.61.0.12 datamine
+and 2.61.0.37 install, 2026-11]
+
+- Each `range` block of a tree is one column of the tree. The ground trees
+  have 5 to 7 ranges.
+- A unit is a block named by its unit id, with `rank` (the tree rank) and
+  optional params: `reqAir` (`""` means no earlier unit is needed), `gift`,
+  `event`, `marketplaceItemdefId`, `hideFeature`, `showOnlyWhenBought`,
+  `showOnlyWhenAvailableForPurchase`, `isClanVehicle` and `reqFeature`
+  (squadron vehicles), `slaveUnit`, `image`.
+- A group (folder) is a block without `rank`, for example
+  `us_sherman_group`, with `image:t="#ui/unitskin#<group>"` and the unit
+  blocks inside. The group takes the rank of its first unit.
+- A unit with `slaveUnit` (for example a SAM fire control vehicle) shows the
+  slave unit (its launcher) with it. The slave unit also has its own block in
+  a premium range, with `showOnlyWhenBought`.
+- The units of a rank fill the rows of their column in file order. The order
+  is the layout, so a reader that turns the BLK into a hash map loses it. In
+  a binary BLK, the block table keeps the children of each block next to each
+  other in file order.
+- The premium vehicles sit in their own ranges at the end of the tree (two
+  ranges for most nations, one for Israel). More than half of the units of
+  such a range have `costGold` in `wpcost.blk`, `gift`, `event`,
+  `marketplaceItemdefId` or `isClanVehicle`. A few plain units sit in these
+  ranges too (for example `germ_panther_II`), and a research range can hold
+  one premium unit (`ussr_is_2_1944_321`).
+- With this layout the 10 ground trees match the wiki trees of 2026-11 cell
+  for cell (columns, rows, folders, the premium side, ranks; Israel starts at
+  rank IV). The wiki leaves out 15 units with `showOnlyWhenBought`: event
+  copies (`*_event`, `*_race`), the football tanks and a few more. No param
+  tells them from the other `showOnlyWhenBought` units that the wiki shows.
+- The wiki marks a unit premium when `wpcost.blk` has `costGold`, and squadron
+  when `isClanVehicle` is set. Gifts and event prizes without `costGold` have
+  no mark.
+- The ground role is a `type_*` tag of `unittags.blk` (5a). Its name is the
+  key `mainmenu/type_<tag>` of `lang/menu.csv`, for example `Light Tank`. The
+  nation name is the key `country_<nation>` of `lang/_common_languages.csv`.
+
+## 5d. Unit pictures and tree slot icons
+
+The install keeps the UI pictures in `ui/atlases.vromfs.bin`,
+`ui/tex.vromfs.bin` and `ui/images.vromfs.bin`. These three containers are
+stored unpacked (packed word `0x80000000`, §1.2 of
+[02](02-file-formats.md)), so a reader can read the file table and single
+files with byte ranges. [verified, 2.61.0.37 install, 2026-11]
+
+- The tree slot icon of a unit (`#ui/unitskin#<id>`) is
+  `ui/atlases.vromfs.bin`, `units/<id>.ddsx`, with lower-case names. There are
+  4096 of them (all unit types and groups). All are DXT5 DDSx, 68 x 68 for a
+  unit (84 x 68 for some groups), one mip, flags `0x60008011` (Oodle). The
+  first byte pair of the Oodle stream is `8C 0C`: decoder type 12, Leviathan.
+  `ooz` decodes it. The datamine stores them as PNG
+  (`atlases.vromfs.bin_u/units/<id>.png`).
+- The large unit picture is `ui/tex.vromfs.bin`, `tanks/<id>.avif` (1273
+  ground units), `aircrafts/`, `ships/`, and 5 `groups/<group>.avif`. They are
+  512 x 256 AVIF images with a transparent background (groups 990 x 330). A
+  browser decodes them as they are. The datamine stores them as PNG.
+- `ui/atlases.vromfs.bin`, `gameuiskin/<id>_ico.svg` is the white silhouette
+  of the unit (40 x 40 view box), for HUD and lists.
+- Event copies of units (`*_event`, `*_race`) and tutorial units have no
+  picture of their own in `tex.vromfs.bin`.
 
 ## 6. Aircraft flight model data
 
@@ -1049,7 +1194,10 @@ checked only where this section says so.
   entry overrides the weapon file. It equals `wpcost.reloadTime_cannon` on 996
   ground units; the units that differ are missile vehicles.
 - An autoloader has `autoLoader: true` or `wpcost.primaryWeaponAutoLoader`. The
-  game text says that the loader skill does not change its reload rate.
+  game text says that the loader skill does not change its reload rate. In the
+  2.61.0.12 datamine, 175 tank files set `autoLoader: true` on a
+  `commonWeapons.Weapon` entry. `primaryWeaponAutoLoader` is true on 164 of
+  them and on no other unit, so the weapon entry is the full list.
 - `char.vromfs.bin` `config/rank.blkx` `crew_parameters.tank_crew` gives each
   value at the lowest and the highest skill:
   - loader `loadingTimeMult` 1.3 to 1.0
@@ -1064,6 +1212,49 @@ checked only where this section says so.
 - The unit file also holds the turret and gun rates (`speedYaw`, `speedPitch`,
   section 4.1) and `gunStabilizer`. The formulas that use the reload,
   stabilizer and skill fields are not traced in the client.
+- Magazine guns: the weapon file has `bulletsCartridge` (shots of one barrel
+  per magazine) and `reloadTime` (the magazine reload, s). The unit's weapon
+  entry can override `reloadTime` (for example 4.0 s on the ZSU-23-4). The
+  40 mm M2 has `shotFreq` 2.0, `bulletsCartridge` 8 and `reloadTime` 0.5.
+- A gun with many barrels has one `commonWeapons.Weapon` entry per barrel, with
+  the same `trigger` and `blk`. Each barrel fires at its own `shotFreq`.
+  `timeOffset` on an entry staggers that barrel (0.125 s on the second M42
+  barrel, 0.035 s on two of the four ZSU-23-4 barrels). An entry with no
+  `timeOffset` fires with the first barrel. The rounds of the gun are the sum
+  of the entries' `bullets` (Gepard 2 x 340 = 680, Pantsir S1 / SM-SV
+  4 x 351 = 1404).
+- Belts of a belt-fed gun: each top-level group of the weapon file that holds a
+  `bullet` list is one belt; the list order is the belt order, repeated (for
+  example `35mm_kda_HE`: HEI-T, HEI-T, HEI-T, API-T). The top-level `bullet`
+  list is the stock belt. A group can carry its own `bulletsCartridge` below
+  the gun's: `35mm_kda_APDS` 20 against the gun's 320 (Gepard),
+  `25mm_kba_APDS` 15 against 150. On the Gepard the entry's 340 = 320 + 20, and
+  the stowage matches it: `ammo_body_dm` 640 and `ammo_turret_dm` 40 rounds.
+  `changeBulletTypeReloadTime` (1.0 s on the 35 mm KDA) is on some weapon
+  files; what it times is not traced.
+- Rearm: `gameparams.blkx` sets `tankRearmOnCaptureZone` true in every mode
+  block and `tankRearmOnField` true only in the first block (false in the
+  other two). Per-round rearm time by calibre is `rearmBulletTimeByCaliber`
+  in `gameplay.blkx` (0.2 s for 30 and 35 mm).
+- A guided round has a `rocket` block with `guidance`, `guidanceType`,
+  `operated` or `operatedDist`. Unguided rockets have none of these keys.
+- Parts that stop a gun, on the weapon entry: `barrelDP` (the barrel),
+  `breechDP` (the breech), and in its `turret` block `gunnerDm`, `loaderDm`,
+  `horDriveDm` and `verDriveDm`. A drive key can be one part or a list of
+  parts (the ZSU-23-4 lists the drive, the hydraulics and the fire control
+  parts). `brokenBarrelAllowShoot: true` on an entry lets the gun fire with a
+  broken barrel. The effect of a part list on a drive is not traced.
+- `turret.secondGunnerDm` (often `commander_dm`) names a second crew part on
+  about 400 main guns. It is the best match for a commander who can fire the
+  main gun. This is not traced in the client.
+- Crew seat change, read and not traced: the unit's `tank_crew.<member>` block
+  has `substitute`, the members that can take the seat, and `tank_crew` has
+  `changeTimeMult` (1.0 on the files read). `aces.vromfs.bin`
+  `config/gameparams.blkx` has `gunnerChangeTime` 3.0 and
+  `common.waitReloadingWhileChangeCrewman` 4.0. `rank.blkx`
+  `crew_parameters.tank_crew.<role>.changeTimeMultiplier` is 1.3 to 0.8 on each
+  role. A guess at the time is 3.0 x `changeTimeMult` x 0.8 = 2.4 s with the
+  best crew.
 
 ### 7.3 Spawn point cost inputs
 

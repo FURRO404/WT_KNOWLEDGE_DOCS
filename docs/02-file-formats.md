@@ -42,9 +42,13 @@ offset  size  field           notes
 0x00    4     magic           "VRFs" or "VRFx"
 0x04    4     platform        "\0\0PC", "\0iOS", or "\0and"
 0x08    4     original_size   uint32, size of the unpacked body
-0x0c    3     packed_size     uint24, size of the packed body
-0x0f    1     vromfs_type     0x40 unknown, 0x80 maybe_packed, 0xc0 zstd_packed
+0x0c    4     packed_size     low 26 bits of a uint32: size of the packed body
+                              top bits: vromfs_type (0x40 unknown, 0x80 maybe_packed, 0xc0 zstd_packed in the high byte)
 ```
+
+The packed size is 26 bits wide, not 24. Read it as `u32 & 0x03FFFFFF`. With
+only 24 bits, the size of `aces.vromfs.bin` (about 19.9 MB packed in the
+2.61.0.37 install) is cut and the zstd stream ends early. [verified, 2026-11]
 
 Note on `vromfs_type`. `wt-tools` reads the raw high byte (`0x40` / `0x80` /
 `0xc0`). `wt_blk` reads the same field as the top 6 bits of a `uint32` and
@@ -74,6 +78,9 @@ The parser picks the body format from `vromfs_type` and `packed_size`:
 
 - `zstd_packed` (`0xc0`): the body is one zstd stream.
 - `not_packed` (`0x80` and `packed_size == 0`): the body is raw.
+  `lang_extra.vromfs.bin` of the 2.61.0.37 install is of this type (packed
+  word `0x80000000`). Its raw body has the same file table as an unpacked zstd
+  body (Section 1.3), with 24 files. [verified, 2026-11]
 - `zlib_packed` (`0x80` and `packed_size > 0`): the body is a zlib stream (old
   files).
 
@@ -240,6 +247,41 @@ A FAT block carries its own name map. A SLIM block does not; the reader must
 pass an external name map (see Section 2.4). The `_ZSTD` flavours zstd-compress
 everything after the leading byte. The `_DICT` flavour needs a shared zstd
 dictionary to decompress.
+
+FAT_ZSTD (0x02) is not compressed from the leading byte on. After the 0x02 byte
+comes a 3-byte size in little-endian order, then a zstd stream of that size. The
+stream decompresses to a full FAT file that starts with its own 0x01 byte. A
+big-endian read of the size fails on real files (the `lang_extra.vromfs.bin`
+EULA files of 2.61.0.37). [verified, 2026-11]
+
+A FAT file in a VROMFS always uses its own names, also when the VROMFS has a
+shared name map. [verified, 2026-11]
+
+Counts of binary BLK types in the 2.61.0.37 install [verified, 2026-11]:
+
+| container | 0x01 | 0x02 | 0x03 | 0x04 | 0x05 | shared name map |
+|-----------|------|------|------|------|------|-----------------|
+| aces      |      |      | 1094 |      | 24915 | yes (one 1 MB `.dict`) |
+| char      |      |      | 1    | 20   |      | yes |
+| gui       |      |      | 15   | 345  |      | yes |
+| mis       |      |      | 2    |      | 5148 | yes |
+| wwdata    |      |      |      | 52   |      | yes |
+| game      | 10   |      |      |      |      | |
+| lang      | 1    |      |      |      |      | no |
+| lang_extra |     | 24   |      |      |      | no |
+
+A zstd decoder that holds the `.dict` file decodes the 0x05 bodies (the frames
+carry the dictionary id). The decoded body is a SLIM body without the leading
+byte.
+
+Value shapes, checked against the datamine `.blkx` files (596 files with a
+color param and 5176 files with a matrix param gave the same values)
+[verified, 2026-11]:
+
+- A color (0x0a) is the 4 stored bytes in file order, as 4 integers.
+- A matrix (0x0b) is 4 rows of 3 floats, in file order.
+- A key that repeats in one block is a list of all its values in file order.
+  A repeated vector is a list of vectors, for example `[[0, 1], [10, 1.2]]`.
 
 ### 2.2 FAT layout (leading byte 0x01)
 
@@ -609,6 +651,24 @@ and a real-resource id. The class id selects the resource kind (RendInst,
 DynModel, GeomNodeTree, CollisionGeom, FX, AnimChar, PhysObj, LandClass, and
 more, per the DAE readme glossary).
 
+Head layout, as read from the 2.61 install's `content/base/res/tanks/*.grp`
+(all little endian) [verified, 2.61.0.37 install, 2026-11]:
+
+```
+offset  size  field
+0x00    4     magic "GRP2"
+0x04    4     size of the table area after this 16-byte header
+              (the tables and names all sit in the first u32+16 bytes)
+0x10    4+4   name table: file offset, count (one u32 file offset per name,
+              each a zero-terminated string)
+0x20    4+4   entry table: file offset, count (12 bytes per entry)
+entry   +0 u32 class id, +4 u32 file offset of the data, +8 u16 name index
+```
+
+Entries are in file order, so a resource's data runs from its offset to the
+next entry's offset (the last one to the end of the file). A reader that wants
+one resource only needs the head and that byte range.
+
 A `GameResDesc` file (`riDesc.bin` or `dynModelDesc.bin`) gives the material and
 texture names for the models. Its layout is a compressed DataBlock: a leading
 byte `2`, a 3-byte size, then a zstd stream that decompresses to a binary
@@ -656,7 +716,9 @@ itself, because the plain text has many spaces. For each column `i mod 128`,
 take the most frequent cipher byte and XOR it with `0x20`. The result is the key
 byte for that column. The first decoded line is `BUILD TIMESTAMP:`. Tested on
 build 2.59.0.54. The native Linux client writes its logs to
-`~/.config/WarThunder/.game_logs/*.clog`.
+`~/.config/WarThunder/.game_logs/*.clog`. Under the Flatpak Steam the path is
+`~/.var/app/com.valvesoftware.Steam/.config/WarThunder/.game_logs/`.
+[verified, 2026-11]
 
 A decoded log shows the mission file and the level of a test drive, for example
 `Load mission 'testFlight_...' ... from file 'gamedata/missions/training/testflight/tank/...'`.

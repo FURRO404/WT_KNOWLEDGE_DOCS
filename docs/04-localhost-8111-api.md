@@ -398,7 +398,11 @@ works without the socket.
 
 ## Limits
 
-- The server is read-only telemetry. No endpoint accepts a write.
+- The server is read-only telemetry. No endpoint accepts a write. One
+  exception was found in the 2.61 client code: `GET /replay/start` starts a
+  replay (local requests only, logged-in client). Which listener serves it
+  was not checked. See [03 §2.9](03-replays.md#29-how-the-client-opens-a-replay).
+  [verified, static analysis, 2026-11]
 - The server accepts GET only.
 - The retail client binds the `127.0.0.1:8111` family.
 - The feature is opt-in. The `allowWebUi` option gates the server. The option

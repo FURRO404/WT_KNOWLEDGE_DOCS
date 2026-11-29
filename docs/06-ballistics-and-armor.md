@@ -359,6 +359,17 @@ Linear interpolation of S over the angle overcharges by up to about 11 % near
 72 degrees. The blending of several rows is confirmed in the code but not yet
 checked live.
 
+### 2.8b Projectile type defaults
+
+Each bullet block names a `bulletType`, and
+`gamedata/damage_model/projectile_types/<bulletType>.blk` holds that type's
+keys. A bullet block does not always repeat them: in the 2.61.0.12 datamine,
+38 of 4,380 ground-weapon bullet blocks lack the `slopeEffectPreset`, and 29
+lack the `ricochetPreset` and `stabilityThreshold`, that their projectile type
+file sets (SAM rounds and some autocannon HE, for example). Read the type
+file as the defaults under the bullet's own keys; without it such a round has
+no slope preset. [verified data, 2.61.0.12 datamine, 2026-11]
+
 ### 2.9 Normalization
 
 The shared projectile-type BLK carries a `normalizationPreset` field (see
@@ -938,7 +949,14 @@ The same file holds these curves:
 
 - `explosiveTypeToSplashParams`: TNT-equivalent mass to inner radius, outer
   radius, penetration, and damage. Example: 0.1 kg gives inner 0.275 m, outer
-  0.75 m, damage 110.
+  0.75 m, damage 110. The block has a fifth curve,
+  `explosiveMassToExplosiveRadius` (0.1 kg gives 0.175 m, 6 kg gives 0.85 m).
+  Its use is not known. The penetration curve has the mass as its only input,
+  so the data gives no fall-off of the splash penetration with distance. The
+  binary has the profile names `splash_damage_processing` and
+  `splash_damage__simulate_wave` (2.61 build). How the game decides that armor
+  shields a part from the splash is not decoded.
+  [verified data, 2.61.0.12 datamine, 2026-11]
 - `explosiveTypeToPressureParams`, `explosiveTypeToPressureOpenParams`: the
   overpressure curves.
 - `explosiveTypeToShattersParams`: shell-body fragment classes `aphe_sc`,
@@ -1136,6 +1154,33 @@ An `hp` below the root `hp` (10000) does not mark a module. A survey of the
 Confidence: **Confirmed** for the data. How the game itself decides which
 parts are charged `armorThrough` is **Not reverse-engineered**.
 
+**Internal and exterior fuel tanks.** The data marks the two kinds in three
+ways that agree on every part. A survey of all tank units of the 2.61.0.12
+datamine found 21,094 `fuel_tank*` parts in group `fuel_tanks` with
+`fireParamsPreset fuel_internal`, and 17,188 in group `fuel_tanks_exterior`
+with `fuel_exterior`. All exterior parts have `exterior` in the name, and no
+internal part has it. A few internal parts have no preset (66) or
+`fuel_internal_car` (16). The two groups differ in hp (for example 400 and 250
+on the M1A2) and in fire values. The fire preset `fuel_exterior`
+(`config/fireparams.blk`) has a fixed damage of 1, penetration 3 and radius
+scales 0.4 to 0.6; `fuel_internal` has damage 0.05 and burns for 20 to 30 s.
+
+- In every unit with exterior tank rules (1,339 units), `DamageEffects` lists
+  the exterior tanks in the same `part` block as the internal tanks, so both
+  kinds have the same `expl` chances.
+- `config/damagemodel.blk` has two splash tables by fuel mass:
+  `fuelMassToSplashParams` (for example 100 → inner 1.0 m, outer 3.0 m,
+  penetration 4, damage 25) and `externalFuelMassToSplashParams` (100 →
+  4.0 m, 7.0 m, 6, 100). It also has `fuelExplosionRangeK = [0.15, 0.3]`,
+  `fuelExplosionHitPowerK = 0.55`, `fuelExplosionArmorPowerK = 0.015` and
+  `tankFuelSelfExtinguishChance = 0`.
+- The language files have the death reason `death/fuelTankExplosion` ("Fuel
+  tanks exploded") and the hit camera result `hitcamera/result/fuel`.
+
+The code that applies a fuel explosion is not decoded. That an internal tank
+explosion ends the vehicle and an exterior one does not is an
+**inference** from the separate tables and from game play.
+
 `DamageEffects.part` holds the hit rules. Each rule has a damage type, a
 damage threshold, and probabilities. Examples for ammo: `onHit {cumulative,
 expl 0.4, fire 0.5, damage 75}` and `onKill {generic, expl 0.5, full_expl 0.1,
@@ -1188,6 +1233,12 @@ live; the crew, hull and kill rules are not yet):
   effect gets its own draw, and it triggers when the draw is below its chance.
 - **onKill:** the outcomes are exclusive. Their weights are scaled to sum to 1,
   and one draw picks one outcome.
+- **`fHitCritical`:** many rules set this flag. In the ammo script
+  (`ammo_stowage_dm.das`), `dm_effect_on_part_hit` and `dm_effect_on_part_kill`
+  give an `is_critical` output, and the script does not use it. The hit camera
+  has the result `DM_HIT_RESULT_CRITICAL` ("Critical Hit"), and the HUD has the
+  award `EXP_EVENT_CRITICAL_HIT`. The flag most likely sets these. It is not a
+  damage effect. **Inference** for the link to the UI.
 - **Crew:** a tank needs `tank_crew.minCrewMemberAliveCount` crew alive (default
   2). A member's `crew` value gives its crew count.
 - **Hull:** a dead `body_dm` ends the vehicle.
@@ -1222,6 +1273,21 @@ and `EventUnitDamage`):
 3. If the round has no explosive but has powder, or the cluster is a `charges`
    cluster (two-piece ammo), the effect becomes an ammo fire. A cluster with
    `fatalFire` sends `EventAmmoStowageDoFatalFire`.
+
+A `fire` effect on an ammo part takes the same fire path
+(`ammo_stowage_do_fire`), in both handlers. Thus a fire roll on a slot of a
+`fatalFire` cluster sends the fatal fire event too. The script tests the
+slot first (`is_ammo_slot_affected_by_dm_effect`): an empty slot takes no
+effect, `expl` needs a round with explosive mass in a cluster that is not
+`charges`, and fire needs a round with `powderPortion > 0` and a mass above 0.
+`EventAmmoStowageDoFatalFire` and `EventAmmoStowageDoFatalExplosion` are
+`cpp_event`s: their handlers are native code and are not decoded. The script
+runs the ammo burn and the cook-off roll only while the unit is not alive,
+and the language files have the death reasons `death/ammoExplosion`
+("Ammunition load exploded") and `death/ammoFire` ("Ammunition load burnt
+down"). Thus both fatal events most likely end the vehicle, after a delay
+that is not known. **Confirmed** from the script (2.61.0.12 datamine) for the
+paths. **Inference** for the end of the vehicle.
 
 The `ammo` block's `detonateProb` is not a roll on the hit. It is used in one
 place only: while the ammo of a dead vehicle burns, each frame has a chance of
