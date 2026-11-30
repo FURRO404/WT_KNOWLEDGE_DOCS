@@ -978,6 +978,14 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   Its speed rises about linearly from 74 m/s at launch to 315 m/s at 1.0 s,
   then stays at about 316 m/s (one 2.1 s flight). [verified, 1 flight,
   2026-11]
+- In replay playback the client moves a ground ATGM along the recorded 0xF11A
+  states. It does not steer the missile itself toward the launcher's aim. A
+  written Kornet path with a 23 m sideways swing was shown swinging, while
+  the launcher stayed aimed straight at the target. When a recorded path
+  went into a hill, the missile stopped at the hill and stayed there. The
+  later recorded states did not move it again. So the client still runs
+  its own collision of the missile against the terrain. [verified in game,
+  3 written replays, game 2.61, 2026-11]
 
 ### 2.4b Spawns, ECS messages and damage state
 
