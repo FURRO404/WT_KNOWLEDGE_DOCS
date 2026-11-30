@@ -1927,7 +1927,9 @@ bit and writes back byte-exact, 2026-11]
      0.1, probably the share of penetration left); the two R values were 0 in
      all streams.
   3. C: `u8` n × {`zz16`, bit}. 4. D: `u8` n × {`zz16`, `dir`, cf R × 3,
-     cf U1} — one per ricochet point.
+     cf U1} — one per ricochet point: the local id of the part the shell
+     bounced off (the part whose 0xF0CB cell changes on that hit), the
+     outgoing shell dir, the three R values mostly 0, U1 median 0.83.
   5. E: `v16` n × (bit 0 = default {1, 1, 15, 0} | bit 1, bit b0, bit b1,
      4 bits level, 2 bits mark) — the state of every damage part after the
      hit, index = local part id (n is larger than the collision part count;
@@ -1943,7 +1945,7 @@ bit and writes back byte-exact, 2026-11]
      index of the A point at the cone origin. Fragment sizes seen: 0.030,
      0.015, 0.010.
   8. H: `v16` n × {`u8`, `zz32`, `zz32`}. Meaning not known.
-  9. Tail: `v16m1`, `v16m1`, `u8`, bit, `u8` (always 100), bit, raw point
+  9. Tail: `v16m1`, `v16m1`, `u8` result kind, bit, `u8` (always 100), bit, raw point
      (victim position), raw point (shooter position when it fired), `v16`,
      `v16`, bit [`v16`, `v16`], bit [4 × `u8`, `u8` n × `v16m1`], raw point
      (shot origin), raw point, bit, bit, raw point, cf R × 2, a nested bit
@@ -1954,6 +1956,23 @@ bit and writes back byte-exact, 2026-11]
      hits of 3 battles, the rest are a few ids higher) and the end, or bit 0 + `v16m1`, 5 strings (`v16` length + bytes), bit,
      cf N × 4. The three positions are the units' replay positions with y
      lower by 5.4 m (1,210 of 1,210 streams of one battle).
+  The tail's third value (`u8` result kind) sets the hit camera title: it is
+  0 on every non-penetration (469 of 470) and ricochet (157 of 157) and 6, 4
+  or 1 on kills (0 or 9 on penetrations without a kill). A ricochet stream
+  with kind 6 shows "CREW KNOCKED OUT"; with 0 and an A type-1 point it shows
+  "RICOCHET", and a single stopping B entry shows "NON-PENETRATION".
+  [verified in game with written replays, 2026-11]
+  Forms of single kinetic hits (4 ground battles): a non-penetration is one
+  A type-0 point (the 0xF0E9 point) and one B entry with the stop bit, no D
+  or G (473 of 473; B value median 0.94); a ricochet starts with A type 1 and
+  has one D record per type-1 point (169 of 170), then A type 0 / B entries
+  for parts the bounced shell enters. Explosive hits (with 0xF133) add an A
+  type-5 point and a G source with b0 = 0; type 3 points come with C records.
+  E holds no non-default entry equal to {1, 1, 15, 0}: a part with hp under
+  65535 but level 15 and no mark is written as default, while 0xF0CB shows it
+  as level 15. About 25–40% of non-penetrations and ricochets also send
+  0xF09A + 0xF0CB on the same millisecond, where the struck part leaves the
+  default state at level 15. [verified in the data, 2026-11]
   The client keeps the last stream per unit (0xF0C2 stores it with the
   offender). Its last-hit view check on the watched unit (client 2.61, static)
   needs: a non-empty stream, the victim point, the shot origin and the
