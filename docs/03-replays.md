@@ -819,6 +819,24 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   speeds, hit their limits and jump. [verified in the data and the
   decompiled reader, 2 BMP-2, game 2.61, 2026-11; the in-game effect was
   seen once]
+- The turret follow rule in numbers: per weapon record the client takes
+  t = |wrap(drawn angle − byte angle)| / speed, with speed = the weapon's
+  `speedYaw` / `speedPitch` from the vehicle file (read in game as exactly
+  24.0, 30, 90, 90 for the four mounts of a Leopard A1A1 and 15.7, 5.0 for
+  a Ha-Go). If t > 1 s it sets the angles at once; if 0.1 s < t ≤ 1 s it
+  turns at up to 2× speed (1 + (t − 0.1) / 0.9); else at speed. A replay
+  that turns the turret over the hull faster than `speedYaw` therefore
+  shows a turret that lags and then jumps (a Ha-Go commanded at 60°/s: 54
+  jumps in 20 s, drawn rate up to 489°/s), or one that turns at up to twice
+  its real speed with a steady lag (a Leopard at 45°/s: 22° behind). At
+  0.75× `speedYaw` the drawn turret follows smoothly (18 and 12°/s: no
+  jumps, drawn rate within 0.6°/s of the commanded rate for 90% of
+  records, lag 2.6–4.7°).
+  Real players' records can show turret-over-hull rates of about 1.5× to
+  2.5× `speedYaw` (traverse modifications and crew skill, and the hull
+  turning under a stabilised turret). [verified, game 2.61, hardware
+  breakpoints in the reader during replay playback + decompiled reader,
+  2026-11]
 - Hull pitch and roll: the pitch `int16` is ×90/32767°, nose up positive (a
   fit against the ground slope gave 2.02 for the ×180/32767 scale). The roll
   `int16` is −(roll toward the hull's left) ×32767/180. [probable, fit on one
