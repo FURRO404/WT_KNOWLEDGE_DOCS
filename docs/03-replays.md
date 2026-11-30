@@ -1563,7 +1563,9 @@ battles: every message reads to its last bit and writes back byte-exact,
   bits level, 2 bits mark). The client sets part hp = 0xFFFF for a default
   entry and level << 12 otherwise; only the high nibble of ver must match.
   Against the paired 0xF09A: same n and ver in all pairs; default exactly when
-  hp = 65535; level = hp >> 12 in 99.5% (one higher in the rest). Level and
+  hp = 65535; otherwise level = 0 when hp = 0, else max(1, hp >> 12), so a
+  part that still has hp never gets level 0 (all of 3,309,559 non-default
+  entries in 8 ground battles). Level and
   mark equal the damage-model event stream E entries of the same hit (99.9% /
   98.8% of 52,909 parts). Mark (0, 1, 3): meaning not known; parts killed by
   a hit mostly keep mark 0 (8,995 of 9,877).
