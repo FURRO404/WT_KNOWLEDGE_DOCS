@@ -1236,6 +1236,50 @@ data, 2026-11, 1 ground battle of game 2.61; not yet tested in the client]
   each value's step is the delta of component indices, so the lists can not
   be compared by position. [verified, 4 vehicle types in 2 battles, game
   2.61, 2026-11]
+- Most of a tank's spawn creation data follows from the vehicle's game data
+  plus a few match facts (eids, uid, player, team, slot, transform, tick,
+  loadout, fitted modifications, options, skin). Regenerated from those,
+  the whole `unit_storage__tank` table, about 30 ECS creation values and 108
+  unit reflection (type 1) values came out byte-exact on 2,975 of 2,975
+  player tank spawns (667 vehicle types, 80 battles). Rules found:
+  - In the id-field table form of `unit_storage__tank` (55 fields), field 66
+    is the constant bit string `0000100000000000000` (19 bits), with 3 more
+    0 bits (22 bits) when the bit length of field 62 is not a multiple of 8.
+  - Extinguisher: with `manual_extinguisher` fitted, count and max 2,
+    extinguisher time min and max 2, crew busy time 5; without it 1, 4, 4,
+    10.
+  - `repair_system_state` = 16513, or 16521 (| 8) with `tank_tool_kit`.
+  - The smoke-screen modification entity has count 3, and reflection
+    `smokeScreenCount` is 3, when `tank_engine_smoke_screen_system` is
+    fitted.
+  - Reflection `lowRateUnitFlags` (id 21) = the vehicle type bit from
+    `config/unittags.blk` in char.vromfs (light tank 256, medium 512,
+    heavy 1024, tank destroyer 2048, SPAA 4096), plus the session bits
+    `0x4000` and `0x800000` (spotted).
+  - Reflection `supportPlanesCount` (id 49) = 1 when the vehicle or an
+    applied modification effect sets `allowSupportPlane`. A modification
+    applies its `effects` block when fitted and its `disableModEffects`
+    block when not; `invertEnableLogic` swaps the two.
+  - `repair_system_parts_id` = the `repairTanks` list of
+    `config/damagemodel.blk`, then the vehicle's own `repairParts` block (an
+    entry with a name already present replaces it in place, others are
+    appended), kept only for parts present in the damage-model skeleton;
+    each record is {local part id, global part id, `u16` unknown}. Some
+    vehicles add skeleton parts after these with global id 65535; their
+    order is not known.
+  - 0xF074 state sensors: radar and tracker blocks first with sb 16 + i,
+    then the rangefinder modification and laser beam riding with sb 32 +
+    list index.
+  Not derived: the ammo rack fill order on some tanks (F09A bits 67%),
+  belt and pack round counts of autocannons and missiles (F074 rounds 77%),
+  the smoke grenade mask in reflection type 25 (68%), the count of extra
+  skeleton parts in F09A n (13%), `canReloadFromBox`,
+  `repair_system_toolkit_count_max`. A replay whose unit carries only
+  regenerated creation data (no copied unit) plays: correct model, name,
+  ammunition count, crew count and X-ray, for a common and for a tier I
+  vehicle with no spawn in the data, and the unit can move, turn hull and
+  turret, fire and be killed. [verified, 2,975 spawns + in-game playback of
+  built replays, game 2.61, 2026-11]
 - Capture zones are type 5 objects, one index per zone in the mission's zone
   order (A, B, C in Domination). Variables: `armyNo` (id 2, owning team),
   `mpTimeX100` (id 67, capture progress from −100 to 100; team 1 drives it
@@ -1572,6 +1616,15 @@ battles: every message reads to its last bit and writes back byte-exact,
 - A dead ground unit gets no more pairs after the kill millisecond (its
   last state stays). A burning or damaged living unit gets small patches
   about every second while hp changes.
+- At spawn the ground pair is a full state: 0xF09A with base 0, cur 1, ver =
+  `unitVersion` + 1, hp 65535 on every part, the bit 0 on empty ammunition
+  slots and on parts `<node>_dm` whose node an applied modification hides
+  (`hideNodes`), else 1; 0xF0CB with the same ver, x 0 and n default
+  entries. The part list (index = local part id) is the vehicle's
+  `DamageParts` leaf blocks that exist in `<model>_dm_skeleton` (names
+  compared case-insensitively), in block order; real states sometimes have
+  extra parts after these. [verified, 2,975 spawns (bits exact on 67%, part
+  list on the local part range), 2026-11]
 - In replay playback a dead tank showed red destroyed parts in the X-ray when
   its kill carried 0xF0CB but an 0xF09A whose base was missing (not
   rebuildable); tanks whose kill carried no pair showed no per-part damage,
