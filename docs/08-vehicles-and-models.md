@@ -805,6 +805,26 @@ with the class name, for example `MBT`.
 - Names can carry decoration glyphs: country markers (`▄`, `▀`), event and
   premium markers (`◊`), and Private Use Area characters. A renderer whose
   font cannot draw them must strip them.
+- The UI function `getUnitName(unit, shopName = true)` in
+  `gui.vromfs.bin/scripts/unit/unitinfo.nut` reads `<id>_shop` by default and
+  `<id>_0` when `shopName` is false. The debriefing and the kill card also use
+  `_shop`. `_0` is the long name: for 1903 of 3474 `wpcost.blk` units it
+  differs from `_shop`, often by a nickname (`A6M2` and `A6M2 Reisen`).
+  [read, 2.61.0.44 install, 2026-11]
+- In the 2.61.0.44 install, 3427 of 3474 `wpcost.blk` units have a `_shop`
+  key. The 47 infantry weapons (`exp_human`) have none, and the two
+  `*_m551_football` tanks have an empty value. [verified, 2026-11]
+- The marker glyphs in `_shop` names are Unicode symbols of class So (for
+  example `▄` U+2584, `␗` U+2417, `☢` U+2622, `◄` U+25C4), one math symbol
+  (`⋠` U+22E0, class Sm) and one Private Use Area character (U+F059). They
+  come before the name, except U+F059. Names also hold U+00A0 (no-break
+  space) and U+2019 (right single quote), which are normal text.
+  [verified, 2.61.0.44 install, 2026-11]
+- The last row of `lang/units.csv` is a marker row with the key
+  `SHIPS_LANG_KEEP_IT_ALWAYS_FIRST`. The last row of
+  `lang/missions_locations.csv` is `MISSIONS_LOCATIONS_LANG_KEEP_IT_ALWAYS_FIRST`.
+  Both files use `;` as the delimiter and quote each field.
+  [verified, 2.61.0.44 install, 2026-11]
 - Gun and round names are in `lang/units_weaponry.csv`. A gun's key is
   `weapons/<weapon file name without .blk>`, for example
   `weapons/75mm_m3_user_cannon` is `75 mm M3 cannon`. A round's key is its
@@ -854,6 +874,32 @@ and 2.61.0.37 install, 2026-11]
 - The ground role is a `type_*` tag of `unittags.blk` (5a). Its name is the
   key `mainmenu/type_<tag>` of `lang/menu.csv`, for example `Light Tank`. The
   nation name is the key `country_<nation>` of `lang/_common_languages.csv`.
+- A unit block in `shop.blk` has no class key. The tree block that holds the
+  unit (`army`, `aviation`, `helicopters`, `ships`, `boats`) gives the unit
+  type. No unit id is in two trees. The nation block of each unit agrees
+  with the `country` of its `wpcost.blk` block. [verified, 2.61.0.44 install,
+  2026-11]
+- The `unitClass` of `wpcost.blk` is a finer class. Each value occurs in one
+  tree only:
+  - `army`: `exp_tank` (light and medium tanks), `exp_heavy_tank`,
+    `exp_tank_destroyer`, `exp_SPAA`
+  - `aviation`: `exp_fighter`, `exp_bomber`, `exp_assault`
+  - `helicopters`: `exp_helicopter`
+  - `ships`: `exp_cruiser`, `exp_destroyer`
+  - `boats`: `exp_gun_boat`, `exp_torpedo_boat`, `exp_torpedo_gun_boat`,
+    `exp_submarine_chaser`, `exp_naval_ferry_barge`
+
+  [verified, 2.61.0.44 install, 2026-11]
+- Each unit of `shop.blk` has a `wpcost.blk` block. The reverse is not true.
+  In the 2.61.0.44 install, 133 of 3474 `wpcost.blk` units are not in
+  `shop.blk`:
+  - 47 infantry weapons with `unitClass` `exp_human` (`ussr_ak_47`, `m4a1`)
+  - killstreak aircraft (`*_killstreak`)
+  - test and tutorial units (`*_missile_test`, `*_tutorial`)
+  - a few event and old units (`*_event`, `ussr_t_72b3_2017_race`,
+    `us_amx_13_75`, `md_460_usa`)
+
+  [verified, 2.61.0.44 install, 2026-11]
 
 ## 5d. Unit pictures and tree slot icons
 

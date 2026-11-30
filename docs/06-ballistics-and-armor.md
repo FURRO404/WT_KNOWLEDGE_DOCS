@@ -1150,6 +1150,15 @@ An `hp` below the root `hp` (10000) does not mark a module. A survey of the
   live shot. In the live DM part table of that unit, every armor plate had
   flag bit `0x2` set and the two track parts had flags `0x10` without it. That
   bit may be the resolved ricochet permission; this is an inference.
+  **Battle data disagrees (2026-11, game 2.61).** In recorded ground battles,
+  365 of 440 track hits at incidence 75° or more carry the
+  ricochet result code in `UnitHitEffects`, and none below 45°. So in battle
+  tracks and wheels do ricochet at grazing angles, and a model that lets the
+  part `allowRicochet: true` win over the class value matches the recorded
+  track ricochets far better (17 of 20 against 6 of 20). The single Protection
+  Analysis shot above may be a special case of that mode. Confidence:
+  **Verified in the data** (replay result codes); the cause of the difference
+  is unknown.
 
 Confidence: **Confirmed** for the data. How the game itself decides which
 parts are charged `armorThrough` is **Not reverse-engineered**.

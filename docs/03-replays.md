@@ -226,6 +226,18 @@ size prefix, then a body.
 `writePacketSize` in `WrplReplayParser` is the inverse and writes the smallest
 form that fits. A prefix of size 0 is padding, not a packet.
 
+**The game reader is stricter.** The client (Linux 2.61) refuses a prefix
+whose next flag bit is also set: a one-byte prefix with `0x40` set, a
+two-byte prefix with `0x20` set, a three-byte prefix with `0x10` set. It
+treats a refused prefix as the end of the stream. So the one-byte form holds
+only sizes 0 to 63, the two-byte form up to `0x1FFF`, the three-byte form up
+to `0xFFFFF`. Server replays follow this: no packet of 64 to 127 bytes has a
+one-byte prefix (0 of about 240,000 in three files). A writer that uses
+`0x80 | n` for n up to 127 makes a file that the game opens, but it stops
+reading at the first such packet: the log shows `replay initial loading
+completed (0)` and `scene load failed, load aborted`, and the replay closes
+at once. [verified, 2026-11, decompiled reader + game log]
+
 **Body.** The first two bytes of the body are a `uint16` `type_t` (the packet
 type). The timestamp follows a rule that saves space:
 
@@ -777,10 +789,40 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   steering, throttle (127, 0 or −127), engine speed (`uint8`), flags, and one
   record for each weapon. The velocity agrees with the position change: median
   error 0.00 m/s (n = 21,765).
+- Axes of the state (game 2.61): the velocity is in world axes (x, y up, z).
+  The heading `int16` is ×π/32767 rad, and the hull points along
+  (cos h, 0, −sin h). The second angular-velocity component is the yaw rate
+  (it equals the change of the heading over time). The gun direction of the
+  camera message 0xF0CC has the yaw heading + turret yaw (median 0.14°,
+  n = 545, one tank). [verified, 2026-11, 1 battle]
 - The weapon record holds a "disabled" bit, the barrel heat (`uint8`), and the
   turret yaw and elevation in degrees relative to the hull (`int16`,
   ×180/32767). The turret yaw agrees with the gun direction of the camera
   message minus the hull heading: median 0.31° (n = 24,689).
+- After the two `int16` angles the turret record has two more bytes. The
+  client reads them as signed `int8` ×180/127° (yaw, then elevation). It
+  stores them as the turret angles and turns the turret toward them, taking
+  the short way (the difference is wrapped to ±180°) at the traverse speed.
+  In real data the byte yaw follows the `int16` yaw (median difference 0.7°,
+  99th percentile 12–15°). So a tool that changes the turret angles must
+  change these two bytes as well: if it only changes the `int16` values, the
+  client still turns the turret toward the old byte angles. [verified in the
+  decompiled reader and the data, game 2.61, 2026-11; the in-game effect was
+  seen once]
+- Each weapon record uses the weapon's own traverse speeds, and the client
+  sets the angles at once (a jump) when the turn would take too long.
+  Secondary mounts that sit on the turret (an ATGM launcher, a commander
+  sight, roof machine guns) hold angles relative to the turret, inside their
+  own limits. On a BMP-2 the launcher yaw stays in −15..37° and the
+  commander sight in about ±42°, while the cannon record swings ±150°. If a
+  tool writes the turret yaw into these records too, they turn at other
+  speeds, hit their limits and jump. [verified in the data and the
+  decompiled reader, 2 BMP-2, game 2.61, 2026-11; the in-game effect was
+  seen once]
+- Hull pitch and roll: the pitch `int16` is ×90/32767°, nose up positive (a
+  fit against the ground slope gave 2.02 for the ×180/32767 scale). The roll
+  `int16` is −(roll toward the hull's left) ×32767/180. [probable, fit on one
+  tank's track against a terrain model, 2026-11]
 - The weapon-state list holds, for each weapon, the battle time of the last
   shot, a raw `ready` value in seconds, the rounds left for each ammo type,
   and a byte. A present ammunition record can have `ready == 0` after a
@@ -878,6 +920,9 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   The view direction is (0, 0, 1) turned by it. In the gunner sight it is
   0.26° from the gun (median, n = 3,892).
 - Field 3 is the gun direction, not the camera direction.
+- Field 2 is the camera position relative to the unit, in world axes. In the
+  third-person view it sits behind the gun direction and above the unit (for
+  example −8, 4, 3 m). [verified, 1 tank, 2026-11]
 - Field 4 is the camera kind (29 third person, 39 gunner sight). Field 5 is
   the zoom.
 
@@ -898,6 +943,23 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   calculated with the incorrect `/ 16` scale and needs to be rechecked.
 - Hit results name a missile as `index << 8 | generation`. In one battle, 15
   of 106 hit results named a 0xF11A entity.
+- Body: a varint bit count, an align, then three lists (rockets, bombs,
+  torpedoes), each a `uint8` count and its records. A record is: bit
+  "SACLOS", bit "position only", `uint32` entity id (`index << 10 |
+  generation`), bit "full position", then 3 `float` or the 64-bit packed
+  position (22-bit x and z, 20-bit y, each scaled over ±15,000 m). Unless
+  "position only": the tick (zigzag), 3 `float` (roll, heading in rad with
+  the hull rule forward = (cos h, 0, −sin h), pitch in rad), the velocity
+  (3 `int16`), 3 more `int16`, an optional varint, a `uint8` flag set and
+  up to 4 varints (the first is the ticks since launch + 1), then for a
+  non-SACLOS record a `float` "lost for" time, a bit, a `uint16` bit count
+  and that many seeker bits; a SACLOS record has its own small block. All
+  F11A bodies of one battle re-encode to the same bytes (2,447 packets).
+  [verified, 1 ground battle, game 2.61, 2026-11]
+- A ground ATGM (9M133 Kornet of a BMP-2M) sends one record every 2 ticks.
+  Its speed rises about linearly from 74 m/s at launch to 315 m/s at 1.0 s,
+  then stays at about 316 m/s (one 2.1 s flight). [verified, 1 flight,
+  2026-11]
 
 ### 2.4b Spawns, ECS messages and damage state
 
@@ -1011,8 +1073,244 @@ re-encode of every read value gives the same bytes. [verified, 2026-11]
   code reads only 14 bytes of that tail.
 - In one sample of battles, 38 component types and 328 named components
   occurred (17 more name hashes are not in the public table).
-- The entity messages `0x20` and `0x21` (54% of the type 6 bytes) still need
-  a layout for each message class.
+- The entity messages `0x20` and `0x21` (54% of the type 6 bytes): see below.
+
+**Entity message bodies.** Each class writes its fields in order with the
+plain bit stream rules (`bool` 1 bit, no alignment, varints in 8-bit groups,
+int lengths and counts zigzag). The body starts on a byte and is padded
+with 0. A `danet::BitStream` field is a varint bit count, an align to a
+byte, then the bytes. All 1,121,669 messages of 115 battles of game 2.61
+read to the end with the layouts below, and re-encoding the values gave the
+same bytes. [verified, 2026-11]
+- `EventSpawnBulletNetMsg`: 3 `bool`, 3 `uint8`, 2 `uint16`, 2 varints, a
+  zigzag varint, position and velocity (`Point3` each), a `float`, the
+  projectile props id (varint), a `uint8` bullet type, and a `uint32` that
+  is sent only for some bullet types.
+- `EventDamagePartKilledNetMsg`: local and global part id (`uint16` each),
+  `uint16`. `EventDamagePartRestoredNetMsg`: the two ids, `float` HP.
+- `EventShellVisualExplosionNetMsg`: `uint8`, props id (varint), `uint16`,
+  `bool`, position, two 24-bit values, `bool`, `uint8`, `uint32`. The
+  server sends about 46 more bits that the game client does not read.
+- `0x5ef9d823` (unnamed, sent with each shell explosion): `bool`, two
+  `uint32`, entity id, position, two `uint32`, an entity id list, a `Point3`
+  list, an entity id list.
+- `EventShipAddBreachNetMsg`: part ids, `uint32`, `uint16`, position,
+  normal, `float`, `uint16`, `uint32`. `EventDoAmmoExplodeNetMsg`: 2 `bool`,
+  position, 11 more 32-bit values. `EventOnUnitLaunchShellNetMsg`: 20 bytes.
+- `RiDestrDataUpdateMsg`, `RiDataSnapshotMsg`, `RiexSyncUpdateMsg`,
+  `GlobalPropsRegistryInitial` and `GlobalPropsRegistryDiff` are one
+  `danet::BitStream` each. `EventProjectilePhysStateNetMsg` and its partial
+  form are a `uint8`, a `uint32` and a `danet::BitStream`.
+- Inside `DasEventMsg`, `EventAmmoStowageNetSync.bs` is: zigzag stowage
+  count, per stowage a bit and (when set) the `float` replenish time left;
+  zigzag slot count, per slot a bit "empty", else the `uint8` ammo type, a
+  bit "full", else the zigzag round count.
+  `EventProximityVisualDamageNetSync.bs` is an `int` count, then per part an
+  `int16` part id and a `Point3` in unit space.
+- A replay writer can send `0x20` in place of `0x21`: the client takes
+  both, and the LZ4 step is only a size saving.
+
+**Notes for tools that remove entities from a replay.** [verified in the
+data, 2026-11, 1 ground battle of game 2.61; not yet tested in the client]
+- A template and a new component index are defined only once, inside the
+  first creation that uses them, and template ids come in order. If a tool
+  drops that creation, later creations of the same template cannot be read.
+  It must give the definition to the next creation it keeps, and renumber
+  the template ids in the order of first use. The same applies to the new
+  object keys of a dropped creation.
+- The MPI objects of a unit (ground model, aircraft, their damage state,
+  weapons, emitters) use the extended uid `index << 10 | generation` of the
+  unit entity, so they can be filtered by the entity id.
+- In a ground battle, tanks are created hidden before they appear:
+  `grid_obj__hidden` 1, `active` 0, and a `transform` far outside the map
+  (about 29 km). A replication of `grid_obj__hidden` shows the tank at its
+  spawn, and its 0xF074 states start then (15 s later in one battle).
+- An automatic cannon (BMP-2, 30 mm) sends no `EventSpawnBulletNetMsg`. A
+  burst is `GmDoStartFire` 0xF01B (field 1 = 19, field 2 = 0), one
+  `UnitBulletRearm` 0xF0BD per round (barrel, ammo slot, rounds left; about
+  123 ms apart), then `GmDoStopFire` 0xF01C (field 1 = 19), all on the unit
+  object. The last-shot time and the rounds left of the 0xF074 weapon-state
+  list follow the rounds.
+- 0xF01B / 0xF01C pair by trigger id (field 1). In one ground battle every
+  start had its stop (trigger 19 cannon: 44 pairs, median 266 ms; 21 ATGM: 9,
+  median 754 ms; 20, 22, 23 too). The only open starts left were units that
+  died while holding the trigger: a dead unit sends no 0xF01C. In playback
+  the client keeps firing a trigger that is not released, until an 0xF01C
+  for that id comes (or the replay ends). A built replay that keeps a unit
+  alive past such a death must write the release itself. [verified, 1 ground
+  battle + in-game look at a built replay, 2026-11]
+- In replay playback the hit camera (X-ray inset) plays for a kill whose
+  packet group on the victim has `UnitHitEffects` 0xF0E9 (offender key =
+  the shooter's uid | 0x800), 0xF117, 0xF13A, 0xF04B, 0xF133, 0xF0C2, 0xF144,
+  0xF0BC, the DVM pair, the crew `EventDamagePartKilledNetMsg` events and an
+  0xF058 kill report. It showed the killed crew. That group had no
+  `UnitHitAnalysis` 0xF15F, so the X-ray does not need it. Which of the
+  others it reads is not isolated. [verified in game with a built replay,
+  2026-11]
+- A tank main gun (105 mm) shot is `GmDoStartFire` 0xF01B (field 1 = 19,
+  field 2 = ammo slot), `UnitSingleShot` 0xF0B1 (fields 0, slot, 0) and
+  `GmDoStopFire` 0xF01C, all in one millisecond on the unit object. About
+  20 ms later `EventSpawnBulletNetMsg` goes to entity 1:1 with the muzzle
+  position, the world velocity (m/s) and the shooter uid (5 copies for an
+  APDS round, 1 for another slot). The 0xF074 weapon state gets the last-shot
+  time, the ready time (about 7 s later) and the rounds of each ammo slot.
+  When the reload ends, one `UnitBulletRearm` 0xF0BD per ammo slot gives the
+  rounds left. [verified, 5 shots of one tank, game 2.61, 2026-11]
+- At a kill, the unit reflection variable `killer` holds 64 raw bits that
+  start with the killer's user id (`uint32`, little-endian; the same number
+  as `userId` in the results BLK), then the killer uid | 0x800 and the
+  killer's vehicle name. `dummyForDeathInfo` holds the same uid. The hit
+  messages of the killing hit (0xF117, 0xF133, 0xF0C2, 0xF0BC, and 0xF0E9
+  after 2 bytes) start field 1 with the offender's uid | 0x800 (`uint16`).
+  [verified on one kill, 2026-11]
+- **Death kind and crew at a kill** (unit reflection, sent about 40 ms after
+  the kill). `dummyForDeathInfo` is `[9, reason, killer uid | 0x800, 0, 0]`
+  for a ground kill by a ground unit (first value 8 or 12 also seen). Reason
+  18 always came with `deathEffectFireAmmo` = 1 (an ammunition kill: the
+  ammo parts were among the destroyed parts); reason 14 came without it
+  (crew or fire kill). Reasons 16, 17 and 19 also occur. Most deaths also
+  set `deathEffectOpenHatches`, `deathEffectFireTotal`,
+  `deathEffectCutAttaches` and `scorched`. `fullExploded` was never set in
+  30 ground battles. `dummyVarForCrewLayout` lists the crew in the order of
+  the unit's `tankCrew` block; each entry is `[index, dead, 0, float]`,
+  with dead = 1 for the crew members killed (it matched the crew part kills
+  of two kills) and the float −1.0 for living members. [verified layout,
+  probable meaning, 2 ground battles of game 2.61, 2026-11]
+- Dropping `TextKillReport` 0xF058 does not remove all kill data. At each
+  kill the stream also has player reflection updates (type 14): `guiState`
+  2 → 3, the death and kill counters in `dummyForPlayerStat` (indexes 2 and
+  3), `dummyForKillStreaksProgress` and `dummyForRoundScore`. It also has
+  type 15 team `tickets` (−100 per ground kill) and `roundScore`. In one
+  battle, 5 of 5 kills had these updates 40 to 90 ms after the 0xF058. A type
+  21 (team visibility) flag was also set to 1 at 3 of the 5 kills and set
+  back to 0 about 12 s later. [verified in the data, 1 ground battle, 2026-11]
+- The spotted state of a ground unit is in its unit reflection object
+  (type 1): bit `0x8` of `dummyForUnitFlags` (id 20) and bit `0x800000` of
+  `lowRateUnitFlags` (id 21). The two bits change together (187 of 187
+  changes). Each rise came with an 0xF037 `UnitDetected` naming the unit as
+  `B` within 0.5 s (66 of 66). The rest of the 0xF037 entries came while the
+  unit was already spotted. The bits clear 5 to 97 s later (median 15 s).
+  Type 21 objects carry no unit id: in a squadron Domination battle they
+  went to 1 only after some kills, never at a spot. [verified in the data, 1
+  ground battle, 2026-11]
+- `dummyForUnitFlags` (id 20) is the client's unit flags word. Values in
+  server replays: `0x440004` at creation (unit not yet in play), `0x440000`
+  after the spawn, bit `0x8` while spotted, `0x84400c8` / `0x84400c0` at
+  death (bits `0xC0` and `0x8000000` added). Within one life no unit got bit
+  `0x4` back. The client calls a unit "delayed" while `flags & 0x1000014` is
+  not 0 (log line `unit delayed status changed uid:.. delayed:1`) and does
+  not draw it. A replay that sets bit `0x4` again after the spawn hides the
+  unit from every viewer and both teams until a later value clears the bit.
+  [verified, 2.61 client static analysis + game log of a built replay,
+  2026-11]
+- Unit reflection object type 13 has one variable (id 2). It is a 32-bit 0
+  at creation. It becomes a longer bit stream after the unit's first hit and
+  grows by about one entry per later hit (entries hold float-like data;
+  probably the hit-mark list: position and normal of each hole). At a kill it
+  gets one more entry of a fixed pattern (`..3fffc0..3e0fc0..`, seen on
+  several units). A new life starts again at 0. Copying a unit's stream into
+  a built replay without its kill carries the kill's entry along.
+  [data verified in 1 ground battle; the meaning is probable, 2026-11]
+- The spectator roster text comes from `scripts/replays/spectator.nut`
+  (`getPlayerStateDesc`): a player in play whose `isDead` is true and who has
+  0 deaths shows `spectator/player_connecting` ("Connecting"); a living one
+  with `canBeSwitchedTo` false shows
+  `multiplayer/state/player_in_game/location_unknown` ("Location temporarily
+  unknown"). The native `isDead` is 1 unless the player's unit exists and has
+  no delayed bit (`0x1000014`); then it follows the unit's damage state.
+  `canBeSwitchedTo` also needs bit `0x80000000` of the flags clear. So a
+  delayed unit makes its player read "Connecting". [verified, 2.61 client
+  static analysis + game scripts, 2026-11]
+- A tank's ECS creation carries `unit_storage__tank`, and the client takes
+  the unit's uid and player from this blob, not from the ECS `uid` and
+  `unit__playerId` components. Layout: `u16`, `u16`, `u32` uid, `u32` unit
+  flags, `u8`, `u8` unit type, `u8` version, 12 floats (transform), four
+  strings (`u8` length + bytes: class, mission slot, weapon preset, skin),
+  `u8` army, `u8`, `u8`, `u32` player id. Two tanks with the same uid here
+  give `duplicate allocation for unit uid:N` in the game log; the second one
+  is never matched to its 0xF074 records, so it stays at its spawn point.
+  [verified, game log of a built replay, 2026-11]
+- The transform in `unit_storage__tank` is four rows of 3 floats: forward,
+  up, side, then the position. The ECS creation value list of the same
+  vehicle type differs between spawns (34 to 36 values): it is sparse and
+  each value's step is the delta of component indices, so the lists can not
+  be compared by position. [verified, 4 vehicle types in 2 battles, game
+  2.61, 2026-11]
+- Capture zones are type 5 objects, one index per zone in the mission's zone
+  order (A, B, C in Domination). Variables: `armyNo` (id 2, owning team),
+  `mpTimeX100` (id 67, capture progress from −100 to 100; team 1 drives it
+  toward −100, team 2 toward +100), `conqTeam` (id 68, the team capturing).
+  During a capture the server sends `mpTimeX100` about once a second;
+  `armyNo` changes when the value reaches ±100. Checked against the decoded
+  unit positions: in 71 of 73 updates a unit of the capturing team stood
+  inside that zone. [verified in the data, 1 Domination battle, 2026-11]
+- Team type 15 variable `tickets` (id 3) starts at the mission
+  `scoreLimit` when the units spawn and is resent once a second while a
+  team bleeds. [verified in the data, 1 Domination battle, 2026-11]
+- Player type 14 variable `uid` (id 2) is a 720-bit blob: the user id
+  (`uint64`, little-endian), then the player's name as a NUL-ended UTF-8
+  string, then other data. Variable 5 is `clanTag`, 6 `title`, 42
+  `squadronId` (one value per squad side in a squadron battle).
+  [verified in the data, 16 players of 1 battle, 2026-11]
+- The kill record 0xF058 field 10 is the killing projectile's `bulletName`
+  from the vehicle's weapon data (for example `30mm_UBR6` for a 30 mm
+  APDS round, `152mm_9m133` for a Kornet), not the weapon name. [verified,
+  2 kills, 2026-11]
+- When a capture stops (the capturer leaves the zone), the server sets
+  `conqTeam` to 0 and sends `mpTimeX100` moving back toward 0 (−17 to −13
+  in one second in one case). [probable, 1 sample, 2026-11]
+- A ground ATGM launch (BMP-2M, Kornet): `GmDoStartFire` 0xF01B with field 1
+  = 21 on the unit object, and `EventOnUnitLaunchShellNetMsg` to the unit
+  entity with the weapon reference and a time of (launch tick − 1) / 48.
+  About 21 ms later the `rocket` entity is created. Its `rocket_component`
+  holds the props id, the owner unit entity, the weapon reference, the
+  position, a quaternion (x, y, z, w) that turns +X onto the flight
+  direction, the velocity (about 75 m/s at launch), an up vector and the
+  launch time (tick / 48). The launcher weapon state in 0xF074 loses one
+  round, and its ready time is 0.47 s after the launch. A cannon round and
+  an ATGM launch each come with a `DasEventMsg` `EventAmmoStowageNetSync` on
+  the unit at the shot time: slot 0 holds the cannon round count (one less
+  per round), and an ATGM slot becomes empty at the launch. The 0xF0BD of a
+  round comes about 21 ms after its stowage sync. [verified, 1 burst and 1
+  launch of one BMP-2M, game 2.61, 2026-11]
+- On a BMP-2M the weapon records are: 0 cannon, 1 coaxial machine gun (0,
+  0), 2 ATGM launcher (yaw 0, pitch = cannon pitch + 1.1°), 3 grenade
+  launcher (cannon yaw, cannon pitch − 0.3°), 4 commander sight (0, 6.3°),
+  5 (0, 0). `GmDoStartFire` field 1 = 23 with 0xF0BD weapon 3 is the AGS-30
+  grenade launcher, not the ATGM. [verified, 1 BMP-2M, 2026-11]
+- On a BTR-90 (`ussr_btr_90_2004`) the 0xF074 weapon records are 5: 0 the
+  30 mm cannon, 1 the Kornet launcher (yaw 0, pitch = cannon pitch + 1.2°,
+  pitch limits −5° to 10°), 2 the AG-30 grenade launcher (cannon yaw and
+  pitch), 3 the PKTM machine gun (0, 0), 4 the commander sight (0, cannon
+  pitch). The Kornet launch is `GmDoStartFire` field 1 = 21, the 30 mm
+  is 19. [verified, 2 BTR-90s in 2 battles, game 2.61, 2026-11]
+- Hard-kill active protection (APS). A unit with it has the ECS template
+  `tank+unit_aps+player_unit`. `unit_aps` replicates `aps__rearmState`,
+  `aps__timeToRearm`, `aps__shotCountRemain` (one count per module),
+  `aps__timeToReady`, `aps__demandAngles` and `aps__engaged`. An
+  interception is one 20 ms packet group: MPI 0xF121
+  `ActiveProtectionSystemTriggering` on the defender (field 1 the module,
+  field 2 the world intercept point), the threat's
+  `EventShellVisualExplosionNetMsg` (killer field 2047 = none) and
+  `0x5ef9d823` at its last point, the rocket entity destroyed 20 ms later,
+  and the warhead's blast on the defender (hit messages and a `DasEventMsg`
+  `EventProximityVisualDamageNetSync`). After it, `aps__shotCountRemain`
+  drops by one and `aps__timeToReady` is the battle time + the reload time.
+  When the APS stops a cannon round, the shooter gets 0xF132
+  `ShotFailedApsWorking` in the same millisecond. [verified, 2 real
+  rocket interceptions in 2 battles, game 2.61, 2026-11; the cannon-round
+  case seen once]
+- The Trophy on the Merkava Mk.4M and the Leopard 2A8 has 2 modules (0xF121
+  field 1 = 0 or 1), so `aps__shotCountRemain`, `aps__timeToReady` and
+  `aps__engaged` are 2-entry lists. [verified, 2 battles, game 2.61, 2026-11;
+  game files: 3 shots per module, reload 1.5 s]
+- Replay playback does not run the APS. In playback the client gives every
+  unit the remote-proxy network role, and the APS update returns at once for
+  that role; only a unit with authority detects, engages and sends 0xF121.
+  The client only plays the recorded 0xF121 effect, the recorded rocket
+  end and the replicated APS state. So a replay shows an interception only
+  if the file holds one. [verified in the decompiled client 2.61, 2026-11;
+  not tested in the client]
 
 **ECS entity messages (`0x20`, `0x21`).** These carry the game's network
 events. [verified, 2026-10, 51,157 messages]
@@ -1150,6 +1448,10 @@ model has. The local id is the index in this list. With the nodes of
 nodes that the damage model does not use. [verified for the order, probable
 for the filter, 2026-10]
 
+For game 2.61, the global ids built from the 2.61 `damagemodelparts.blk`
+named the right parts for all 24 distinct part kills seen on one tank type
+(crew, modules, ammo racks, fuel tanks). [verified, game 2.61, 2026-11]
+
 **0xF13A.** Field 2 is the local part id of a part that is killed at that
 time (12 of 12 on tanks, mostly crew). [verified, 2026-10]
 
@@ -1227,27 +1529,52 @@ statically from the binary. [verified, game 2.61, 2026-11]
   `GeneralState` custom state, and a ship variable list (id 148).
   [verified, 2026-11]
 
-**0xF09A and 0xF0CB.** They go to the damage-state object of a unit (type 16
-for aircraft, type 17 for ground models), always in pairs (24,002 each).
-[verified for the counters, 2026-10]
+**0xF09A and 0xF0CB: unit part damage state.** They go to the damage-state
+object of a unit (type 16 for aircraft, type 17 for ground models), always in
+pairs at the same millisecond (0xF09A first). Both set the per-part HP that the
+client draws (the X-ray part colours); a replay that leaves them out after a
+hit shows no part damage. [layout from the 2.61 client's receive code (static
+analysis); verified on 303,449 0xF09A and 272,055 ground 0xF0CB of 80 recorded
+battles: every message reads to its last bit and writes back byte-exact,
+2026-11]
 
-- 0xF09A (`DvmUnreliableHpReflectionData`): a varint bit length, then an
-  `int32`. [verified for the layout, 519 of 519 deltas, 2026-10]
-  - If the `int32` is positive, the message is a full HP state, and the value
-    is the bit size of the packed state: about 18 bits per part, for example
-    3,184 bits for 179 parts. Aircraft use 1,336 to 1,456 bits.
-  - If the `int32` is negative, the message is a delta. The value is
-    −(96 + 24 × n), and n records `{uint16 byte offset, uint8 new byte}`
-    follow. Then come an `int32` equal to the first value + 95, the base
-    number and the current number (two `uint32`).
-  - The records write new bytes into the packed state. The new bytes often
-    have one bit cleared (0x7F, 0xBF ... 0xFE). The bit layout for each part
-    and the packing of the full state are not known.
-  - The current number grows by 1 for each message of the unit.
-- 0xF0CB (`DvmDamageDataForReferee`) keeps the same bytes until the unit
-  takes damage, then grows (from 14 to about 60 bytes before the unit dies).
-  The first `uint16` grows with the length. It is probably the damage record
-  that the game uses to give kill and assist credit. [probable]
+- Both payloads are a LEB128 bit count, then the bits (MSB first per byte;
+  `u16` values little-endian).
+- 0xF09A (`DvmUnreliableHpReflectionData`): `int32` v. Transport: v > 0 = an
+  LZ4 block (the rest of the bytes) that unpacks to ceil(v / 8) bytes; v < 0 =
+  −v raw bits. These bytes end with a 96-bit trailer {`int32` s, `uint32`
+  base, `uint32` cur}. Content: base 0 = a full state of s bits; base ≠ 0 and
+  s ≥ 0 = XOR with the stored state number base; base ≠ 0 and s < 0 = ~s bits
+  of 3-byte patches {`u16` byte offset, `u8` new byte} on state base. The
+  client stores each rebuilt state (without the trailer) under cur and drops a
+  message whose base it does not hold. In the data: 63,218 full, 24,714 XOR,
+  215,517 patch; every base was found earlier in the same replay.
+- 0xF09A ground state: `u8` ver, LEB128 n (parts), LEB128 m, n × {`u16` hp,
+  1 bit}, m × {`u64`, LEB128} (m was 0 in all states), `u8` (ignored by the
+  client). Index = local part id. hp: 65535 = full, 0 = destroyed; every
+  0xF13A part kill (12,056 of 12,057) has hp 0 in the state of the same
+  millisecond (latest 62 ms later). The bit is 0 on empty ammunition slots
+  (the damage-model event stream's b0). ver = field 5 of the unit's last
+  0xF030 spawn (7,682 of 7,682 states in one battle); the client skips a
+  state whose ver differs from the unit's. Aircraft states use another layout.
+- 0xF0CB (`DvmDamageDataForReferee`; 0xF13B uses the same reader): `u8` ver,
+  1 bit x, [x = 1: `i16` n2, `u16` unit id (0xFFFF none), n2 × (bit 0 | bit 1
+  + `u16`); x was 0 in all messages], `i16` n, n × (bit 0 = default | bit 1, 4
+  bits level, 2 bits mark). The client sets part hp = 0xFFFF for a default
+  entry and level << 12 otherwise; only the high nibble of ver must match.
+  Against the paired 0xF09A: same n and ver in all pairs; default exactly when
+  hp = 65535; level = hp >> 12 in 99.5% (one higher in the rest). Level and
+  mark equal the damage-model event stream E entries of the same hit (99.9% /
+  98.8% of 52,909 parts). Mark (0, 1, 3): meaning not known; parts killed by
+  a hit mostly keep mark 0 (8,995 of 9,877).
+- A dead ground unit gets no more pairs after the kill millisecond (its
+  last state stays). A burning or damaged living unit gets small patches
+  about every second while hp changes.
+- In replay playback a dead tank showed red destroyed parts in the X-ray when
+  its kill carried 0xF0CB but an 0xF09A whose base was missing (not
+  rebuildable); tanks whose kill carried no pair showed no per-part damage,
+  even with the damage-model event stream. So 0xF0CB alone is enough for the
+  dead X-ray. [probable, in-game looks at built replays, 2026-11]
 
 **0xD039 batches.** A 0xD039 with bit 15 of the `int16` flag set holds a
 zstd block (varint packed size, varint raw size). In these replays they come
@@ -1355,8 +1682,9 @@ the countermeasure dispensers), 3/4 on attackers, 21/23/24 on tanks.
 **0xF0BC `UnitResponseDamageModelEvents`.** Object kind 1 (the victim),
 188 packets, 0.7 to 3.6 kB. It comes at the same millisecond as the kill
 message 0xF058. Field 1 (`uint16`) is the killer uid: equal to the
-0xF058 killer uid in 188 of 188. Field 2 is a bit stream of the victim's
-damage-model events (not decoded). [verified, 2026-10]
+0xF058 killer uid in 188 of 188. Field 2 is the victim's damage-model event
+stream (same bytes as 0xF0C2 field 3; format under "Hit result fields").
+[verified, 2026-10; format 2026-11]
 
 #### Effects and world
 
@@ -1461,9 +1789,214 @@ The projectile key is 6 bytes: `uint16` offender object id (uid | kind « 11),
 it is field 1 at offset 3. In 0xF0E9 it follows a 2-byte varint bit length at
 offset 5. 0xF117 adds `uint8` damage class and `float` amount. 0xF133 adds two
 bits (1 in 69% and 2%) and a `uint32` that was 0 in all 5,953. 0xF144 has three
-packed direction bytes and a fourth `uint8` with values 0x00, 0x01, 0x20,
-0x21, 0x30 (meaning not known). 0xF0BD has `uint8` barrel, `uint8` slot and
+packed direction bytes and a fourth `uint8` of flags (see "Hit result
+fields" below). 0xF0BD has `uint8` barrel, `uint8` slot and
 `uint32` rounds left.
+
+**Hit geometry fields.** [verified in the data, 2 ground battles of game
+2.61, 2026-11; the packing functions are from the public Dagor engine source]
+- A packed direction (3 bytes, little-endian 24 bits) is the engine's
+  `pack_dir`: bits 0–10 the azimuth |a| / π × 2047, bits 11–21 the elevation
+  |e| / (π/2) × 2047, bit 23 the azimuth sign, bit 22 the elevation sign, with
+  a = −atan2(z, x) and e = atan2(y, √(x² + z²)). The 0xF144 fields 1–3 are
+  these 3 bytes and give the world direction of the shell (equal to the 0xF15F
+  world direction to 0.01).
+- 0xF0E9 body (after the 6-byte key): a zigzag LEB128 integer (the global
+  damage part id of the first part hit, see below), the local hit
+  point as 3 × `int16` (value × 50 / 32767 m; see the correction below), the local shell direction (3
+  packed bytes), then the local surface normal (3 packed bytes). Up to here the
+  body is byte-aligned. Local axes: x forward, y up, z = forward × up. Hits on
+  a hull side came with the normal (0, 0, ±1).
+- 0xF15F field 2 body: `uint16` version (10), `float` battle time (s), the
+  projectile props id (LEB128). With P = the offset after the props id: world
+  hit point at P + 16, world shell direction at P + 28, local shell direction
+  at P + 52 (equal to the 0xF0E9 direction), speed (m/s) at P + 64, flight
+  distance (m) at P + 68, all `float`. Seen: 1,414 m/s for a 75 mm APFSDS at
+  465 m, 256 m/s for a Kornet after 0.72 s. The 12 bytes at P + 40 are not
+  known. (Reading the points as 16-byte padded gives shifted values.)
+- **Correction: scale and z sign of the 0xF0E9 hit point.** The `int16`
+  values are value × 50 / 32767 m (2.5 times the × 20 read before), in the
+  vehicle's model frame with no offset, and the z axis is the mirror of the
+  z axis of the vehicle model files (model z = −hit z; in the model files z
+  points to the vehicle's right). Fit: 71 real hit points on one tank type
+  lie within 2 cm of a model face with the same normal for 60 of 71 at scale
+  2.494, and 14 points on another tank type at scale 2.501; with z mirrored,
+  a penetration model shot along the recorded hit line reproduces the parts
+  that the recorded kills destroyed (three kills), unmirrored it does not.
+  The local direction and normal use the same mirrored z. The `pos` of
+  `EventFireSystemStartBurnWithOffenderInPosNetMsg` is in the same frame in
+  plain metres (a fuel tank fire point matched its model part with z
+  mirrored). [verified, 2 ground battles of game 2.61, 2026-11]
+- Fields 1 and 3 of 0xF15F and field 1 of 0xF0C2 hold the offender object id
+  (`uint16`, uid | 0x800 for a ground unit).
+
+**Hit result fields.** [verified in the data, 17,700 hits from recorded ground battles of game
+2.61, 2026-11]
+- Message names (from the game's MPI name table): 0xF0E9 `UnitHitEffects`,
+  0xF144 `UnitOnHit`, 0xF117 `UnitOnEffectiveHit`, 0xF133 `UnitOnExplosion`,
+  0xF0C2 `UnitLastEffectiveHit`, 0xF15F `UnitHitAnalysis`, 0xF13C
+  `UnitOnEffectiveCritHit`, 0xF0AB `DvmCutDecor`, 0xF04B `OnUnitDead`, 0xF0BC
+  `UnitResponseDamageModelEvents`, 0xF118 `UnitDamagePartKill`, 0xF0E6
+  `GmApplyExplosionImpulse`.
+- The 0xF0E9 zigzag integer is the global damage part id of the first part the
+  shell met (the part name is entry id − 2 of the game's global list of damage
+  part names). There is one 0xF0E9 per projectile per unit; a shell that goes on
+  into a second unit gets a second 0xF0E9 on that unit.
+- 0xF0E9 result code: after the normal, bits 8 and 9 of the bit tail (MSB first
+  in each byte) are 00 = penetration, 10 = no penetration, 01 = ricochet. Code
+  01 occurs only at incidence 40° or more (none below). Part kills follow 27%
+  of 00 hits and 3–4% of 10 and 01 hits. Screens and other thin parts give 00
+  (that contact was perforated). The field is padded to whole bytes.
+- The 0xF0E9 normal always faces the shell (outward). The vehicle collision
+  meshes are wound inward: the recorded normal is the reverse of the mesh face
+  normal (3,302 of 3,631 hull hits).
+- Turret and gun hits: the 0xF0E9 point is in the hull model frame with the
+  turret posed. In the model-file frame, turn the turret bone subtree about +y
+  at its pivot by −(turret yaw) and the gun subtree about +z at the gun pivot by
+  +(gun pitch), the angles from the unit's movement record. Posed, the median
+  distance of 2,832 turret/gun hits to their part face is 1 mm (169 mm
+  unposed).
+- Sides: the hit frame rows are hull forward, up and forward × up. On a
+  tank collision mesh the model +z side holds the `_r_` (right) parts, so the
+  mirrored hit-frame +z is the vehicle's left. A hit whose point and normal sit
+  on the side away from the shooter makes the replay X-ray show the wrong
+  side. [verified on one tank model + in-game look, 2026-11]
+- 0xF144 field 4 flags: 0x20 always set, 0x01 a counted shell hit (most main
+  gun hits, penetrating or not), 0x02 parts damaged, 0x04 critical hit, 0x10
+  explosive. Fields 1–3 = world shell direction.
+- 0xF117: field 1 the key, field 2 a damage class, field 3 a little-endian
+  `float` amount. Class 17 comes on non-penetrations and ricochets (median
+  amount 0.19 and 0.83); classes 81 and 209 (bit 0x40 set) come on
+  penetrations.
+- 0xF0C2: field 1 the offender, field 2 the 4 projectile key bytes after the
+  offender (generation, index `uint16` LE, 0; equal to the 0xF0E9 key on
+  every hit seen), field 3 a damage model event stream of about 200 bytes
+  (format below; part ids are the victim's local ids). The projectile index of one shooter
+  steps by 4 per projectile. The 0xF15F field 2 body holds the same 4 bytes
+  as a `uint32` right after the props id.
+- Crew and module loss on a unit that lives on (2 ground battles): the hit
+  group carries the part kills, 0xF13A, 0xF0E9 code 00, 0xF144, 0xF117,
+  0xF15F, 0xF0C2 and 0xF09A / 0xF0CB / 0xF0CC (0xF13C on crits), and no death
+  messages. 40–80 ms later the unit reflection sends `dummyVarForCrewLayout`
+  with dead = 1 on the killed members; their float is a positive value (2.9 to
+  12.7 seen; meaning not known) while living members keep −1.0. A gunner or
+  commander loss also changes `gunnerTargetingQuality` and
+  `gunnerTargetingSpeedYawMult` / `PitchMult`; an engine or transmission kill
+  sets `engineBrokenCooldownTimer` / `transmissonBrokenCooldownTimer` to 30
+  and often `briefMalfunctionState`. A crew member coming back sends
+  `EventDamagePartRestoredNetMsg` and `isCrewRegenerating` = 1.
+- `dummyVarForCrewLayout` field `id` is the number of living crew (3,308 of
+  3,308 layouts in 3 ground battles); a dead member's float counts down by
+  about 1 per second while the unit lives. The game HUD crew count follows
+  `id`. [verified in the data, 2026-11]
+- The damage-model event stream is byte-equal in 0xF0C2 field 3 and 0xF0BC
+  field 2 of the same kill. The replay hit view draws the shell path and the
+  damage from this stream, not from 0xF0E9: a replay that carries another
+  hit's stream shows that other hit (side, entry angle, kill). [verified in
+  game with written replays, 2026-11]
+
+**Damage-model event stream format (game 2.61).** [layout from the client's
+reader and writer (static analysis of the 2.61.0.44 client); verified on
+40,438 streams of 80 recorded ground battles: every stream reads to its last
+bit and writes back byte-exact, 2026-11]
+- The field is a LEB128 `uint32` bit count, then the stream bits. Bits are
+  MSB first in each byte; `u8` and raw values are whole bytes at any bit
+  offset; raw floats are little-endian `float32`.
+- Primitives: `v16` = LEB128 of at most 3 bytes (the third byte gives bits
+  14–15); `zz16` / `zz32` = zigzag in `v16` / LEB128 `uint32`; `dir` = the
+  3-byte `pack_dir`; `v16m1` = `v16` of value + 1 (−1 → 0).
+- Compressed float `cf(signed, byteMode, scale)`: a sign bit if signed, then a
+  mode bit. Mode 1 (written when |v| < scale): quantized, `u8` × scale / 255 in
+  byte mode, else `v16` × scale / 65535 (rounded to nearest). Mode 0: in byte
+  mode a `v16` holding an unsigned half float (5 exponent bits, bias 15, 11
+  mantissa bits), else a raw `float32`. Formats used: P = (signed, 30),
+  R = (signed, byte, 2π), U1 = (1.0), S = (byte, 0.1), L = (byte, 0.5),
+  B1 = (byte, 1.0), N = (byte, −1: always raw).
+- Order:
+  1. A: `v16` n × {`u8` type, `u8` index, cf P x, y, z, `dir`} — shell path
+     points in the hit frame of 0xF0E9 (model frame, z mirrored). A[0] is the
+     0xF0E9 hit point and A's dir the 0xF0E9 shell dir. Type 0 = entry into
+     the part B[index]; type 2 (index 255) = a spall cone origin at a plate
+     exit; type 1 = a ricochet point (index into D); types 3 and 5 not known
+     (5 on most non-penetrations).
+  2. B: `u8` n × {`zz16` local part id, bit, cf R, cf R, cf U1} — the parts
+     the shell crossed, in order (B[0] = the 0xF0E9 part). The bit is 1 on the
+     part that stopped the shell. The U1 value falls along the path (0.98 to
+     0.1, probably the share of penetration left); the two R values were 0 in
+     all streams.
+  3. C: `u8` n × {`zz16`, bit}. 4. D: `u8` n × {`zz16`, `dir`, cf R × 3,
+     cf U1} — one per ricochet point.
+  5. E: `v16` n × (bit 0 = default {1, 1, 15, 0} | bit 1, bit b0, bit b1,
+     4 bits level, 2 bits mark) — the state of every damage part after the
+     hit, index = local part id (n is larger than the collision part count;
+     one tank model: 204 for 171 collision parts). Level = hp 0–15; mark 1 or
+     3 on the parts this hit destroyed; b0 = 0 on empty ammunition slots;
+     b1 = 0 on parts destroyed before. A kill's part kills (0xF13A) all have
+     level 0 here.
+  6. F: `v16` n × {`zz16`, cf P × 3, cf B1}. Meaning not known.
+  7. G: `v16` n × spall source {bit b0, `v16` id, raw `float32` × 3 origin,
+     bit, `dir`, (b0 = 0: cf B1, cf B1, bit), then fragments: (bit 1, cf S
+     size, `dir`, parts: (bit 1, `zz16` local part id, cf L distance from the
+     origin in m, bit, bit)*, bit 0)*, bit 0}. With b0 = 1 the id is the
+     index of the A point at the cone origin. Fragment sizes seen: 0.030,
+     0.015, 0.010.
+  8. H: `v16` n × {`u8`, `zz32`, `zz32`}. Meaning not known.
+  9. Tail: `v16m1`, `v16m1`, `u8`, bit, `u8` (always 100), bit, raw point
+     (victim position), raw point (shooter position when it fired), `v16`,
+     `v16`, bit [`v16`, `v16`], bit [4 × `u8`, `u8` n × `v16m1`], raw point
+     (shot origin), raw point, bit, bit, raw point, cf R × 2, a nested bit
+     stream (LEB128 bit count + bits), two 32-bit packed vectors, then bit 1 +
+     `uint32` shell props value (`ns << 27 | low`; page ns holds 128 << ns
+     entries; the value is the same hit's 0xF15F props id minus 1 in this
+     paged form, e.g. F15F 28 -> 0x1b, F15F 142 -> 0x0800000d; 628 of 675
+     hits of 3 battles, the rest are a few ids higher) and the end, or bit 0 + `v16m1`, 5 strings (`v16` length + bytes), bit,
+     cf N × 4. The three positions are the units' replay positions with y
+     lower by 5.4 m (1,210 of 1,210 streams of one battle).
+  The client keeps the last stream per unit (0xF0C2 stores it with the
+  offender). Its last-hit view check on the watched unit (client 2.61, static)
+  needs: a non-empty stream, the victim point, the shot origin and the
+  second raw point after it all non-zero, an offender unit of an allowed type
+  (or the bit after that point set), and a ground victim. The props value is
+  looked up in the client's props registries (by kind) when the stream is
+  applied; the hit view's camera choice reads it.
+- Unit reflection `invulnerable` (spawn protection) is 0 at creation, 1 at
+  the spawn and 0 again 6–10 s later. [verified in the data, 1 battle]
+- Fire on a unit that lives: `EventFireSystemStartBurnWithOffenderInPosNetMsg`
+  and the daScript event `EventFireSystemNetSync` {`isBurning` 1, int list}
+  at the start; `dummyForDeathInfo` [0, 19, 65535, 0, 0] 40–80 ms later (the
+  same value also follows crew or module loss without fire); about 4.5 s
+  later `EventExtinguishSystemNetSync` {`crewBusyRemainingTime` 10 or 5,
+  `extinguisherRemainingTime` 4 or 2, `timeToNextExtinguisher` −1,
+  `extinguisherCount` n}; when the fire is out, the same event with −1, −1,
+  the extinguisher cooldown (about 200–340 s) and n − 1, then
+  `EventFireSystemNetSync` {`isBurning` 0, []}; about 20 s after the start
+  `dummyForDeathInfo` returns to [0, 0, 65535, 0, 0]. [verified, 3 fires]
+- Death reasons in `dummyForDeathInfo` [9, reason, killer, 0, 0] (first
+  death of each life, 3 ground battles): 14 in 143 (30 of them with an
+  ammunition explosion event), 18 in 20 (always `deathEffectFireAmmo`), 17 in
+  28 (27 with `EventDoAmmoExplodeNetMsg`), 16 and 19 twice each.
+  `EventDoAmmoExplodeNetMsg` goes to the unit entity, mostly at the death
+  millisecond, sometimes 1–8 s later (a cook-off). [verified in the data]
+- An isolated main-gun AP non-penetration or ricochet sends 0xF0E9 (code 10 or
+  01), 0xF144 (flags 0x21), 0xF117 (class 17) and 0xF0C2, sometimes 0xF15F
+  (on only 2% of all code 10/01 hits). There is no separate ricochet
+  continuation message, and projectile sounds are not in replays (the client
+  makes them). Penetrations add 0xF13A, part kills, 0xF13C on crits and
+  0xF0AB / 0xF04B / 0xF0BC on kills.
+- 0xF0BD (rounds left) is rarely sent for tank main guns, so a replay does not
+  give the ammo rack load.
+
+**Projectile props ids.** [verified in the data, 2 ground battles of game
+2.61: 334 of 336 and 592 of 594 rocket entities, 2026-11]
+- `GlobalPropsRegistryDiff` (ECS message to entity 1:1) is a `uint32`, then
+  entries of `uint32` name hash and `uint32` value, then an end hash. The
+  value is `ns << 27 | low` with ns 0, 1 or 2. A diff comes when a unit with
+  new weapons spawns.
+- The props id used by `rocket_component` (first field), by 0xF15F and by
+  `EventShellVisualExplosionNetMsg` is low + 0, 128 or 384 for ns 0, 1 or 2.
+  `EventProximityVisualDamageNetSync` carries the raw `ns << 27 | low` value.
+- The ids differ between battles: the same Kornet hash was id 122 in one
+  battle and 292 (ns 1, low 164) in another.
 
 ### 2.5 The clog decryptor is not part of the packet stream
 

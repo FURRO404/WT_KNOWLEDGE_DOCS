@@ -547,6 +547,17 @@ datamine mirror at
 The tank map corners give the world box that the tank minimap covers. The air
 map corners give the larger box that the air minimap covers.
 
+- The level files are `levels/<level>.blk` in `aces.vromfs.bin`. The install
+  2.61.0.44 has 168 such files. 92 of them have `tankMapCoord0`, and the
+  others (mostly `air_*` levels) do not. The values agree with the 2.61.0.12
+  datamine for all 91 levels that both have. [verified, 2.61.0.44 install,
+  2026-11]
+- A key can occur two times in one level file. `levels/avg_egypt_sinai.blk`
+  has `mapCoord0` two times, with the same value. In the `.blkx` JSON, the
+  value is then a list of two points, so a reader that expects one point
+  fails on this level. [verified, 2.61.0.44 install and 2.61.0.12 datamine,
+  2026-11]
+
 ### 4.3 World to map transform
 
 The 8111 API (`map_obj.json`) and the replay give some positions as normalized
@@ -720,6 +731,31 @@ Use `by_mission_path` to map a replay mission to a level. Use `by_name` and
 `by_localized_name` to map a display name to a level key.
 
 ---
+
+### 5.3 Flat ground in the shipped levels
+
+- `avg_football_field` (the tank football event level) is the flattest
+  ground level. Its HM2 field (1 m cells, world -1024..1023) is exactly
+  20.000 m over the whole square from -100 to +100 m on both axes (standard
+  deviation 0). The floor sits inside a large hangar: walls near `x = ±91`
+  and `z = ±119`, a roof, goal netting at `z = ±118.8`, flags and cables
+  hung 35 to 47 m up. The level file sets `tankMapCoord` to ±170 m and
+  `average_ground_level` 8. Its missions are the football events under
+  `gamedata/missions/cta/events/tanks/football/`. [verified, 2.61 HM2 and
+  RIGz decode, 2026-11]
+- In the battle areas of `avg_guadalcanal`, `avg_netherlands`,
+  `avg_tunisia_desert` and `avg_falklands` no 150 m square is both free of
+  props and flatter than 0.6 m. The best 100 m squares: Falklands near
+  (1320, 3574), 0.03 m; Tunisia desert near (2981, 1409), 0.54 m;
+  Guadalcanal near (222, 2247), 0.79 m. (Prop test: the collision occupancy
+  of a third-party simulator, 2 m probe.) [verified, 2026-11]
+- A replay names its level twice: the header `level_path` and the settings
+  BLK parameter `level`. The mission comes from the header `mission_file`,
+  loaded from the game's own files. The client checks the level files
+  against hashes the server sent ("level integrity check"); a mismatch is
+  only logged, the check does not stop the load. [verified, 2.61 static
+  analysis, 2026-11] Whether a ground replay plays on a different level
+  than the one it was recorded on is not tested.
 
 ## 6. Mission rules: air battle bases (bombing areas)
 
