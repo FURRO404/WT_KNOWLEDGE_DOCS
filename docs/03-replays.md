@@ -2359,6 +2359,25 @@ Static analysis of the Linux client 2.61.0.44. [verified, static analysis,
   PT_ECS_MSG_ID_SYNC` for the type 8 packet. [verified, client log 2.61]
   The client records to a temporary `__tempNNN.wrpl` first and saves the
   `#<date>.wrpl` file in `Replays` later. [verified, client log 2.61]
+- **Tank HUD STAB / LWS / IRCM in playback.** The damage-indicator script
+  (`reactivegui/hud/tankHudDebuffs.nut`) draws STAB and LWS hidden at -1,
+  red ("dmg") at 2, dark ("off") at 0 and white ("on") otherwise; IRCM is
+  hidden at -1, red at 2, dark at 3 and white otherwise (so 0 is drawn as
+  on). In the client one tank HUD updater is the only writer of these
+  values. STAB = -1 when the weapons have no stabilizer, 2 when any part in
+  the stabilizer part list of a stabilized weapon has hp 0, else 0 / 1
+  (off / on). That list is the weapon's `stabilizerDmPart` names; when the
+  weapon has none, the client uses `fire_control_system_dm` +
+  `power_system_dm`, and drops names the damage model does not hold. In
+  replay playback the updater returns early for every unit, also for the
+  hero chosen by a double-click: the unit flag test `& 0x1000014` is
+  non-zero. So the replay never sets these indicators. The HUD shows the
+  values of the viewer's own last live tank, kept in a HUD object that lasts
+  for the whole client process. A red STAB in a replay is then a leftover,
+  not data from the file. [verified: static analysis of 2.61.0.44 + gdb
+  breakpoints during playback (updater entered with a hero but returned
+  before the values; stored STAB 2 across three replay loads), a built unit
+  and a copied real unit both showed the same red STAB, 2026-11]
 
 **Rebuilding a file.** The settings BLK and the results BLK (FAT, leading
 byte 0x01) re-encode byte for byte from the decoded tree only when the name
