@@ -1037,7 +1037,15 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
       lag of 0.33 s.
     - Steps: 0.5 m reaches 90 % in 177 ms, 8 m in 311 ms and 24 m in 548 ms.
       Steps of 32 to 56 m did not finish within 0.6 s.
-    - A 90° hull yaw step is drawn within about 100 ms.
+    - These times and limits run in replay time, not wall time. At replay
+      speeds 0.125x, 0.25x, 0.5x and 2x the same fit holds in replay
+      seconds (tau 0.094–0.105 s, about 50–52 m/s, about 375–406 m/s²,
+      rms 0.6–0.9 m). The same constants taken as wall time fit 8 to 10 times
+      worse. Speeds down to 0.125x play back normally.
+    - A 90° hull yaw step is drawn within about 100 ms. Hull pitch and roll
+      steps (15°, 45°, 90°) reach half of the change within one 60 fps frame
+      and 90 % within about 30 to 250 ms. A step of the position along the
+      view ray (3 m and 7 m) follows the position model above.
     - The turret yaw of the 0xF074 weapon record is drawn at once: a 90°
       step showed within one 60 fps frame, with no turn-rate limit. A
       positive turret yaw turns the gun to the hull's right, the same sense
@@ -1055,9 +1063,13 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   - Frame rate in one test (1440p, all units on screen, about 85 m away): 64
     units 122 to 127 FPS, 256 units 41 FPS, 360 units about 57 FPS when most
     were small or off screen. Memory rose by about 0.6 GB for 256 units.
-  - Each 0xF074 packet holds the records of all units of that tick, about 130
-    bytes per unit with a full state. At 1,024 units one packet was 131 KB, and
-    a parser failed on it. Keep the packet under 64 KB (about 480 units).
+  - A server file writes one 0xF074 packet per tick with the records of all
+    units, about 130 bytes per unit with a full state (131 KB at 1,024
+    units). One tick can also be split into several 0xF074 packets with the
+    same time, each covering its own disjoint uid range (`first` / `end`)
+    of at most 400 uids. With 1,024 units in three such packets per tick
+    all 1,024 units were drawn and held their pose without flicker. The
+    frame rate was about 10 FPS with all of them on screen at 1440p.
   - Ways to hide such a unit and show it again, each drawn within about
     50 ms and reversible many times: a recorded position 30 km away, at
     y 7000 m or 120 m under the sea; unit flags (reflection kind 1 var 20)
