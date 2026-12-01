@@ -1027,6 +1027,15 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   - Each 0xF074 packet holds the records of all units of that tick, about 130
     bytes per unit with a full state. At 1,024 units one packet was 131 KB, and
     a parser failed on it. Keep the packet under 64 KB (about 480 units).
+  - Ways to hide such a unit and show it again, each drawn within about
+    50 ms and reversible many times: a recorded position 30 km away, at
+    y 7000 m or 120 m under the sea; unit flags (reflection kind 1 var 20)
+    with the delayed bits `0x1000014`; an ECS destruction of its 5 entities
+    and a new creation (same or new entity ids) followed by a unit-flags
+    reflection object. A creation without that flags object stays unseen.
+  - No visible change from: replication `grid_obj__hidden` = 1,
+    `active` = 0, `grid_obj__fixedTmScale` = 3, the dead flag bits
+    `0x80000c0`, or 0xF074 `alive` = 0 (no wreck drawn).
   [verified in game, game 2.61, 2026-11]
 - **Replay camera when a file opens.** A server replay opens in a free
   spectator camera at a fixed pose. This pose does not come from the file's
