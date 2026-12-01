@@ -1092,6 +1092,12 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   - A unit that gets no 0xF074 record in later ticks holds its last drawn
     pose. If an edit stops writing records, the units freeze; they do not
     vanish.
+  - Each added 0xF074 packet must carry its own sync time (the float
+    `time` field of the ground-sync header, in seconds). If every added
+    packet repeats the time of the last original tick, the client skips
+    small moves (units glide not at all). It still applies large jumps, so
+    units only appear and disappear. With the correct time per packet,
+    gliding works past the original end as before it.
 - **Replay camera when a file opens.** A server replay opens in a free
   spectator camera at a fixed pose. This pose does not come from the file's
   packets. In one level it was 40 m above the ground with a pitch of -0.1 rad
