@@ -986,6 +986,60 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   later recorded states did not move it again. So the client still runs
   its own collision of the missile against the terrain. [verified in game,
   3 written replays, game 2.61, 2026-11]
+- **Written rockets in playback (ground ATGM entity clones).** A replay can
+  hold many extra rocket entities: each one an ECS creation of the `rocket`
+  template with its own entity id, plus 0xF11A records. Observations with
+  Kornet clones (about 1,550 drawn at once in one test, no frame-rate or
+  memory change seen):
+  - Records hold the pose: a rocket with zero velocity hangs still in the air
+    at its recorded position, with the recorded yaw, pitch and roll.
+  - Between records the client flies the rocket itself (thrust and gravity).
+    With a record every 84 ms the rocket stays in place. With a record every
+    250 ms it wobbles and sinks. A record far from the drawn position is not a
+    snap: the client moves the rocket there over one to several seconds.
+  - For about 15 to 20 s after the launch time in its creation, the rocket
+    shows its burning tracer (flame, light on nearby ground). A burning rocket
+    held near terrain drifts into it and is destroyed.
+  - The client removes each rocket 35 s after its launch time, which is the
+    weapon's `timeLife`.
+  - Rockets created before the battle phase (before the first unit spawns)
+    were not drawn.
+  - Pose changes are not instant. A 180° turn is drawn as a turn through
+    the side view over about 0.3 to 1 s.
+  - Clones of other rocket entities of the same file (helicopter, plane and
+    SAM rockets whose launching unit was removed from the file) were not
+    drawn, also with the owner field set to a unit that is in the file and
+    with records after the weapon's props registry entry. The cause is not
+    known.
+  [verified in game, game 2.61, 2026-11]
+- **Written tank units hanging in the air.** Extra tank units (each an ECS
+  `tank+player_unit` creation with its 4 module entities, its own uid and
+  storage uid, and a record in every 0xF074 packet) are drawn at the recorded
+  position and hull yaw, pitch and roll, also far above the ground or the
+  sea. They hold that pose for minutes and show no name label.
+  - A changed recorded position or rotation is drawn at once: a unit stepped
+    120 m under the sea and back every 100 ms blinked at every step.
+  - Units of many different vehicle classes can be mixed in one file (64
+    classes tested).
+  - Frame rate in one test (1440p, all units on screen, about 85 m away): 64
+    units 122 to 127 FPS, 256 units 41 FPS, 360 units about 57 FPS when most
+    were small or off screen. Memory rose by about 0.6 GB for 256 units.
+  - Each 0xF074 packet holds the records of all units of that tick, about 130
+    bytes per unit with a full state. At 1,024 units one packet was 131 KB, and
+    a parser failed on it. Keep the packet under 64 KB (about 480 units).
+  [verified in game, game 2.61, 2026-11]
+- **Replay camera when a file opens.** A server replay opens in a free
+  spectator camera at a fixed pose. This pose does not come from the file's
+  packets. In one level it was 40 m above the ground with a pitch of -0.1 rad
+  and an 80° horizontal field of view. Its height depends on the level (40.4,
+  40.6 and 193.3 m in three levels); its x/z position and direction were the
+  same. In one base file, when the first player in the roster spawned, the
+  camera switched by itself to the third-person view of that player's
+  vehicle; in another base file it did not switch and stayed in the free
+  camera for the whole replay. If that vehicle's recorded state never changes, this
+  camera stays fixed: about 8 m behind and 4 m above the vehicle, pitch
+  -0.1 rad, steady to 1e-4 m. No message in the file was found that sets the
+  playback camera pose. [verified in game with a debugger, game 2.61, 2026-11]
 
 ### 2.4b Spawns, ECS messages and damage state
 
