@@ -1038,6 +1038,10 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
     - Steps: 0.5 m reaches 90 % in 177 ms, 8 m in 311 ms and 24 m in 548 ms.
       Steps of 32 to 56 m did not finish within 0.6 s.
     - A 90° hull yaw step is drawn within about 100 ms.
+    - The turret yaw of the 0xF074 weapon record is drawn at once: a 90°
+      step showed within one 60 fps frame, with no turn-rate limit. A
+      positive turret yaw turns the gun to the hull's right, the same sense
+      as the hull heading.
     - Lead compensation works. A record that holds the wanted position
       0.11 s ahead gave these rms errors against the wanted path (wanted
       speed up to 50 m/s): 8 m sine with a 1 s period 3.48 → 0.65 m; 20 m sine
