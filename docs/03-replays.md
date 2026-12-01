@@ -1017,8 +1017,35 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   storage uid, and a record in every 0xF074 packet) are drawn at the recorded
   position and hull yaw, pitch and roll, also far above the ground or the
   sea. They hold that pose for minutes and show no name label.
-  - A changed recorded position or rotation is drawn at once: a unit stepped
-    120 m under the sea and back every 100 ms blinked at every step.
+  - A position change of more than about 50 m (between 47 and 60 m) is drawn
+    at once: a unit stepped 120 m under the sea and back every 100 ms blinked
+    at every step. Smaller changes are smoothed (next item).
+  - How the client draws such a unit between records (lateral and vertical
+    motion, Leopard 1, Ferdinand and Centauro classes, 0xF074 records about
+    every 41 ms; fitted to video frames against a clock of 60 m jumps, rms
+    0.6 m):
+    - The drawn position follows the latest record, held from its packet
+      time. There is no interpolation between records and no extrapolation.
+    - Its desired velocity is (record − drawn) / 0.095 s. The speed is capped
+      at about 51 m/s and the change of velocity at about 400 m/s². The cap
+      is the same for slow and fast classes.
+    - The velocity field of the record has no visible effect: units with
+      velocity 0 in every record were drawn within 0.3 m of the same path.
+    - Measured lags: 97 ms at a steady 5 m/s and 112 ms at 40 m/s. A ramp at
+      80 m/s is drawn at about 51 m/s and falls behind. A 30 m sine with a
+      period of 2 s (peak 94 m/s) is drawn with 71 % of its amplitude and a
+      lag of 0.33 s.
+    - Steps: 0.5 m reaches 90 % in 177 ms, 8 m in 311 ms and 24 m in 548 ms.
+      Steps of 32 to 56 m did not finish within 0.6 s.
+    - A 90° hull yaw step is drawn within about 100 ms.
+    - Lead compensation works. A record that holds the wanted position
+      0.11 s ahead gave these rms errors against the wanted path (wanted
+      speed up to 50 m/s): 8 m sine with a 1 s period 3.48 → 0.65 m; 20 m sine
+      with a 3 s period 3.18 → 0.29 m; 10 Hz random walk 1.30 → 0.39 m;
+      30 m/s ramps with stops 2.59 → 0.21 m.
+  - The replay HUD timer changes only about every 0.3 s.
+  - All 128 units of 128 different classes were drawn fully textured, the
+    same as 8 units alone. Views from below show dark undersides.
   - Units of many different vehicle classes can be mixed in one file (64
     classes tested).
   - Frame rate in one test (1440p, all units on screen, about 85 m away): 64
