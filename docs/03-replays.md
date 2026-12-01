@@ -1080,6 +1080,18 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
     `active` = 0, `grid_obj__fixedTmScale` = 3, the dead flag bits
     `0x80000c0`, or 0xF074 `alive` = 0 (no wreck drawn).
   [verified in game, game 2.61, 2026-11]
+- **Replay end and length of an edited file.** [verified in game, game 2.61,
+  2026-12]
+  - Playback ends about 1 s after the MPI message `FadeToDebriefing`
+    (0xF05D), not at the last packet. A file whose last packets come later
+    still stops there.
+  - Move that message to a later time and add 0xF074 packets after the last
+    original tick (one every 41.5 ms, the server tick). Playback then runs to
+    the new end, and the HUD shows the new length. One 29 min 48 s file
+    (about 3.9 million unit records, 29 MB) played to its end at 2x.
+  - A unit that gets no 0xF074 record in later ticks holds its last drawn
+    pose. If an edit stops writing records, the units freeze; they do not
+    vanish.
 - **Replay camera when a file opens.** A server replay opens in a free
   spectator camera at a fixed pose. This pose does not come from the file's
   packets. In one level it was 40 m above the ground with a pitch of -0.1 rad
