@@ -71,6 +71,29 @@ This chapter holds notes about the game that fit no other chapter:
   the Gaijin login page. With it, the game logs in with the Steam account.
   The launcher log records the result as `"steam": {"isSteamVersion": true,
   "isLaunchedFromSteam": <bool>, "steamAppId": <236390 or 0>}`.
+- When a Steam install's launcher starts without Steam (no `SteamAppId`), it
+  first shows a GTK dialog "It seems that this is a version for Steam. Shall we
+  check all files?" with No and Yes. No skips the file check, and the normal
+  launcher window opens. [build 2.61.0.44]
+- "Web Login" on the Gaijin login page: `aces` runs `/usr/bin/xdg-open` (an
+  absolute path) with one https URL on `login.gaijin.net`. The URL holds a
+  one-time login token, so treat it as a secret. After the user signs in in
+  the browser, the client goes on to the hangar by itself, without more input.
+  [build 2.61.0.44]
+- The client starts and plays replays with no audio server at all (no
+  PulseAudio/PipeWire socket): FMOD fails quietly, and no audio stream appears.
+- Headless use: the client runs inside `gamescope --backend headless` (an X11
+  client of gamescope's Xwayland). gamescope reads XTest pointer coordinates
+  relative to the focused window, so a small launcher window gets
+  window-local coordinates. x11grab of that Xwayland is black (rootless; Vulkan
+  buffers are not readable). `gamescopectl screenshot` and gamescope's PipeWire
+  video node give the picture. That node is named `gamescope` on the session
+  PipeWire, so a capture app with a source for `gamescope` (for example OBS)
+  links to it automatically.
+- Replay player bar (top of the screen): `<speed>x`, the current time and the
+  total time, both `m:ss.mmm`. The current time updates in steps of about
+  0.31 s, and playback at 1.000x runs at about real time. When a replay ends,
+  the client returns to the menu (loading screen first).
 - War Thunder's Steam app id is `236390`. The `aces` binary also contains the
   string `--nosteam` (behavior not tested).
 - Under Flatpak Steam, the native client runs in the Steam Linux Runtime
