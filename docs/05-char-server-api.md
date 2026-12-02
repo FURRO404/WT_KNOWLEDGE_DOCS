@@ -56,6 +56,26 @@ The refresh is proactive: a client renews the token before `exp`. The `char`
 API also returns a JSON error with `TOKEN_EXPIRED` or `INVALID_TOKEN` when it
 rejects the token, which a client can treat as a signal to log in again.
 
+### 1.3.1 Login limits (IP ban)
+
+The login endpoint is `https://auth.gaijinent.com/login.php` (POST, form
+fields `login`, `password`, `v=2`, `lang`). On success the JSON body holds
+`jwt`. On failure it holds `status` and often an `error` field, with HTTP 200.
+
+Many logins from one IP address likely cause an IP ban (not proven). Observed case: a login
+about every 2 s for some days. After that, each login from that IP returns
+HTTP 200 with:
+
+    {"status":"ERROR","error":"IP_ADDRESS_FORBIDDEN"}
+
+The ban applies to the IP address, not to the account. Thus:
+
+* Log in once and keep the JWT for its 30 day life. Do not log in per request.
+* On a failed login, wait before the next attempt (back off). Wait longer on
+  `IP_ADDRESS_FORBIDDEN` or HTTP 429.
+* A `char` error about the requested id is not a token fault. Do not log in
+  again for it.
+
 ### 1.4 How the client presents the JWT
 
 The client sends the JWT in the `token` HTTP header on every `char` request
