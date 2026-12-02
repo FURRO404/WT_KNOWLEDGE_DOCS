@@ -711,6 +711,25 @@ as a hull mount [probable]. Which tubes a salvo uses (in
 emitter order or otherwise) is not confirmed. [probable: `salvo` is the
 number of grenades per press]
 
+More skeleton details [verified, datamine 2.61.0.12, all tank skeletons]:
+
+- A second launcher on the same vehicle often uses the node name
+  `emtr_mortart_flame_%02d` (with the extra "t"), and its Weapon block's
+  `emitterGenFmt` names it so (VBCI and Jaguar EBRC rear sets, Namer hull
+  set, Leopard 2A5 PSO, Tortoise). A reader that only matches
+  `emtr_mortar_flame` misses these tubes.
+- A one-tube smoke mortar can have `emitterGenRange = [1, 1]` with
+  `emitter` set to another node (Merkava Mk.4: `emtr_mortar_flame_13`); the
+  `emitter` node is the tube.
+- Hull mounts (the tube's parent chain does not pass through the main
+  gun's turret bone) are mostly WWII German Nebelkerzen sets (Pz.III,
+  Pz.IV, StuG III, Jagdpanther, Kanonenjagdpanzer), the old Soviet rear
+  smoke barrels (IS-2/3/4, T-10, T-54, Object 268 / 416), Italian and
+  Hungarian WWII vehicles, and a few modern sets (Namer, VBCI, Jaguar EBRC,
+  Pbv 301). Some vehicles have both: the Namer has a turret 6-tube set, a
+  hull 12-tube set and a 60 mm mortar; the VBCI a turret 8-tube GALIX set
+  and a rear hull 6-tube set.
+
 ---
 
 ## 4. Turret traverse and gun elevation
