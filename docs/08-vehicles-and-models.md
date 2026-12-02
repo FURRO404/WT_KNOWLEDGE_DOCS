@@ -650,6 +650,67 @@ replays, 2026-11]
   drive (250, to 0.7, speed 1.3) 19.2 s, the engine (100, speed 0.8) 17.9 s,
   a track (300) 17.6 s. With all of them damaged the repair takes 19.2 s.
 
+### 3.9 Smoke grenade launchers
+
+**Unit BLK.** A tank's smoke launcher is a `Weapon` block with
+`triggerGroup = "smoke"`, in `commonWeapons` or in a modification's
+`effects/commonWeapons` (often `tank_smoke_screen_system_mod`; on the M1A2
+SEP v2 the `laser_rangefinder_lws_sep` mod swaps the 12-tube 66 mm launcher
+for a 30-tube 40 mm one). Its keys:
+
+- `emitter`, `emitterGenRange = [first, last]`, `emitterGenFmt =
+  "emtr_mortar_flame_%02d"`: one skeleton node per tube. `bullets` equals the
+  tube count on the units checked (12 on the M1A2, 14 on the Leclerc).
+- `salvo` (2 on most, 4 on the M1A2 and Kanonenjagdpanzer, 7 on the
+  Leclerc, 1 on a smoke mortar) and `salvoDelay` (0.5 s).
+- `turret { head, gun }`, nearly always `bone_grenade` (617 entries;
+  `bone_grenade_01` / `_02` for a second launcher). `limits yaw = [0, 0]`:
+  the launcher node never traverses on its own.
+- A few vehicles carry two smoke weapons on different triggers, for example a
+  60 mm smoke mortar (`maxDistance` 2000) plus a grenade launcher on the
+  Merkava Mk.4 and the Namer.
+
+**Weapon BLK** (`groundModels_weapons/*smoke*`, `*galix*`,
+`81mm_tucha_launcher`, `81mm_3d17_smoke_launcher`, `*_smoke_barrel_launcher`):
+the `rocket` block holds `startSpeed`, `maxDistance` / `minDistance` (12 m on
+most 66 to 81 mm launchers, 17 m for the 3D17, 35 m for GALIX, 2000 m for
+mortars and the old Soviet smoke barrels), `maxDeltaAngle` (20, 30 or 40),
+`maxDeltaAngleVertical` (2), `smokeShellRad` (9), `smokeActivateTime` (2 s,
+5 s for mortars and barrels) and `smokeTime` (20 s). The meaning of
+`maxDeltaAngle` for a smoke grenade is not known.
+
+**Direction is in the model, not the data.** Each `emtr_mortar_flame_NN` node
+in `<resource>_skeleton` has its own orientation; the local +X axis is the
+launch direction (it points out of the tube: forward and up, toward the
+tube's own side). Its parent is the `bone_grenade` node, and that sits under
+`bone_turret` on a turreted tank (the tubes turn with the turret) or under
+`root` on a hull mount. Yaw from the hull/turret forward axis, + toward the
+node's own side, and pitch, at turret yaw 0: [verified, datamine 2.61.0.12]
+
+| Vehicle | Tubes | Mount | Yaw per tube pair (deg) | Pitch |
+|---|---|---|---|---|
+| M1A2 SEP v2 (66 mm) | 12 | turret | ±5, ±25, ±55, ±15, ±45, ±35 | 25-28 |
+| Leopard 2A7V | 12 | turret | +2/-6, +2/-3, +9/-7, +9/-7, +24/-17, +24/-13 | 45 |
+| Leclerc S2 (GALIX) | 14 | turret | ±86, ±54, ±45, ±21, ±4, ±119, ±160 | 10-19 |
+| T-80BVM (Tucha) | 8 | turret | all 0 | 45 |
+| Challenger 2 TES | 10 | turret | ±13, ±35, ±48, ±25, ±3 | 23-31 |
+| Type 10 | 8 | turret | ±3, ±10, ±18, ±23 | 46 |
+| Merkava Mk.4M | 12 | turret | +11 / -9 | 16 |
+| Strv 122 (GALIX) | 8 | turret | 13 to 49 each side | 5-10 |
+| ZTZ99A | 10 | turret | ±1, ±14, ±25, ±9, ±1 | 26-28 |
+| Ariete AMV | 8 | turret | ±23, ±32, ±38, ±55 | 10 |
+| Kanonenjagdpanzer | 8 | hull | 0, ±14, ±27, ±39 | 38-45 |
+| Namer (hull set) | 12 | hull | ±12 | 18 |
+| VBCI (rear set) | 6 | hull | ±73, ±112, ±160 | 9-17 |
+
+The Leclerc's GALIX tubes face from the front round to the rear, so its
+salvos land all around the tank; most other MBTs fan the tubes within about
+60 degrees of the turret front. The Strv 103 has its launcher under a fixed
+`bone_turret` node (the turretless hull does not traverse), so it should act
+as a hull mount [probable]. Which tubes a salvo uses (in
+emitter order or otherwise) is not confirmed. [probable: `salvo` is the
+number of grenades per press]
+
 ---
 
 ## 4. Turret traverse and gun elevation
