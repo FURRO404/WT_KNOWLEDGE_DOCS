@@ -135,6 +135,44 @@ A JSON body from a read is always an error. A success is always binary.
     INVALID_PARAMS_NO_CACHE_ID  a request without its cache id
     INVALID_SHARD_ID_PROVIDED   a request with a bad shard id
 
+### 2.4 Reads on `POST /char` with no body
+
+A read action also works as a `POST` to `/char` with no body. The action, the
+`token` and every parameter go in headers, as for `GET /json`. A failure then
+comes back as HTTP 200 with a `!ERROR:<CODE>` text body, not JSON. A success is
+the same binary DataBlock. [verified]
+
+Known read actions and their parameter headers: [verified]
+
+| Action | Parameter headers |
+|---|---|
+| `ano_get_public_userstat` | `userId` |
+| `ano_get_bin` | `userId` |
+| `ano_get_wishlist_json` | `userId` (JSON answer) |
+| `cln_clan_get` | `clanId` or `clanName`, plus `platform: PC`, `platform_id: 2` |
+| `cln_clan_find_by_prefix` | `tagPrefix` and/or `namePrefix`, `start`, `count`, `shortMode`, platform headers |
+| `cln_clan_get_leaderboard` | `start`, `count` (200 max), `sortField`, `seasonOrdinalNumber`, `shortMode`, platform headers |
+
+* `seasonOrdinalNumber: -1` selects the current season.
+* `shortMode: on` leaves out the member roster of each row. Without it, each
+  squadron row holds its full roster (about 13 KB).
+* A player id with no profile gives `DECLINE_TO_CREATE_NEW_PROFILE`. An old
+  account that has no migrated profile gives `OBSOLETE_USER_PROFILE`.
+
+### 2.5 Player search by nick
+
+The `char` server has no known nick lookup. The companion-app gateway has one,
+and it needs no token: [verified]
+
+    GET https://companion-app.warthunder.com/call/
+        ?nick=<prefix>&count=999&classname=eaw_Contacts
+        &method=jzx_findUsersByNickPrefix&v=9
+
+* The answer is a JSON object `{"<uid>": "<nick>", ...}`.
+* The match is a case-insensitive prefix match.
+* The answer is in uid order. Sort by nick length to put the exact match first.
+* An empty `nick` gives HTTP 500.
+
 ---
 
 ## 3. Write path: `POST /char`
