@@ -398,6 +398,42 @@ cell is empty, `format(loc("streaks/default/other"), loc("streaks/<id>"))`
 `has achieved "%s"` in English, `hat "%s" erreicht` in German and
 `%s kitüntetést kapott.` in Hungarian (the award name first).
 
+Spacing and name parts of kill feed lines [verified, script, 2.61]:
+
+- An award line of another player is `format("%s %s", <name>, <text>)`: the
+  name, one plain space, then the text, in every language (Chinese, Japanese
+  and Korean too). The name has no unit. The player's own award line is the
+  text alone, without a name (`msgStreakToText`).
+- A `%s` in a `streaks/<id>/other` text is filled with the message stage
+  parameter (`format(text, stageparam)`), not with the actor. The actor is
+  always the name before the text. `streaks/marks_break_streak/other` is
+  `has broken %s's winning streak` in English, `%s adlı oyuncunun galibiyet
+  serisini bozdu` in Turkish and `%s の\t連勝を\t止めました` in Japanese, so
+  there the line reads `<actor> <other> <phrase>`.
+- Two-party and one-party lines join the parts with one plain space
+  (`" ".join`). Inside a part, the squad tag, the platform icon, the name and
+  `(<unit>)` are joined with U+00A0.
+- Platform icon (`remapNick` in `scripts/user/remapNick.nut`): `⋇` for an Xbox
+  or PSN player seen on PC, `⋊` for a PSN player seen on PlayStation, `⋆` for
+  a PC player seen on a console. The `^`/`*` prefixes and the `@live`, `@psn`,
+  `@steam`, `@epic` suffixes are cut from the name.
+- A nickname holds only `A-Z`, `a-z`, `0-9` and `_` (login check
+  `[^_0-9a-zA-Z]`; `choose_nickname_req`: at most 16 characters).
+- A squad tag is the tag text between a start and an end character
+  (`ClanTagDecorator`: the decorator string split in half). The pairs, from
+  `warpoints.blk` (`clanTagDecorators`, `battalionTagDecorators`,
+  `regaliaTagDecorators`): `--` `..` `==` `^^` `[]` `**` and the box-drawing
+  pairs `┺┻` `┼┽` `┾┿` `╀╀` `╁╂` `╃╄` `╅╅` `╆╇` `╈╉` `╊╋` `╌╌` `╍╎` `╏╏` `═║`
+  `╒╓` `╔╕` `╖╖` `╗╘` `╙╚` `╛╛` `╜╜` `╝╝`. Border spaces of the tag text are
+  trimmed when a squadron is made.
+- The kill log options "show names" (`USEROPT_HUD_SHOW_NAMES_IN_KILLLOG`, off:
+  unit only) and "show squadron names"
+  (`USEROPT_HUD_SHOW_SQUADRON_NAMES_IN_KILLLOG`) change the units. With
+  "display my real nick" off, the own name is `multiplayer/name` (`Player`,
+  `Spieler`, `玩家`, `プレイヤー`).
+- Whether 8111 keeps the U+00A0 and the spaces as built was not checked live
+  for languages other than English.
+
 ## `GET /gamechat`
 
 `/gamechat` reports the in-battle chat.
