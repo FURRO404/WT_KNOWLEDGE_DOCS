@@ -327,6 +327,77 @@ In a full battle `damage` carries the kill and damage lines. Read this endpoint
 as a kill-and-disconnect timeline. Pair the kill lines with player-left and
 crew-lost events to detect wrecks.
 
+### Kill feed text and game language
+
+The kill feed text is localized: the game writes it in the client language.
+The game's battle log script builds each line from lang keys. The 8111 lines
+seen live (English) have the same shape, so the same build is the working
+model for `/hudmsg`. Lines of other languages were not captured live.
+
+Line build, from `gui.vromfs.bin/scripts/hud/hudbattlelog.nut`
+(`msgMultiplayerDmgToText`) [verified, script, 2.61]:
+
+- Two-party action: `" ".join([who, verb, whom])`. The verb sits between the
+  two units in every language, also where the language puts the verb last in
+  normal speech.
+- `crash`, `exit` and `air_defense`: `" ".join([whom, verb])`.
+- A unit is `getPlayerFullName(name, clanTag, "(unit)")`. That function joins
+  the squad tag, the name and `(<unit name>)` with a no-break space (U+00A0).
+  `ui/parentheses` is `({text})` in every language. An AI unit has no name,
+  only `(unit)` or the bare unit name.
+
+The verb comes from `actionVerbs[action][victim unit type]`:
+
+| action | air victim | ground or naval victim |
+|---|---|---|
+| kill, bomb, bullet, shell, rocket, torpedo, artillery, map_area, depth_bomb, mine | `NET_UNIT_KILLED_FM` | `NET_UNIT_KILLED_GM` |
+| crash | `NET_PLAYER_HAS_CRASHED` | `NET_PLAYER_GM_HAS_DESTROYED` |
+| crit | `NET_UNIT_CRITICAL_HIT` | `NET_UNIT_CRITICAL_HIT` |
+| burn | `NET_UNIT_CRITICAL_HIT_BURN` | `NET_UNIT_CRITICAL_HIT_BURN` |
+| severe_damage | `NET_UNIT_SEVERE_DAMAGE` | `NET_UNIT_SEVERE_DAMAGE` |
+| exit | `NET_PLAYER_EXITED` | `NET_PLAYER_EXITED` |
+| air_defense | `NET_PLAYER_SHOT_BY_AIR_DEFENCE` | `NET_PLAYER_SHOT_BY_AIR_DEFENCE` |
+
+Helicopters use the air column. All keys are in `lang/ui.csv`. English text:
+`shot down`, `destroyed`, `has crashed.`, `has been wrecked`,
+`critically damaged`, `set afire`, `severely damaged`, `left the vehicle`,
+`shot down by air defense.` Examples in other languages (2.61.0.64):
+
+| key | German | Russian | French | Japanese | Chinese |
+|---|---|---|---|---|---|
+| `NET_UNIT_KILLED_GM` | `zerstört` | `уничтожил` | `détruit` | `によって\t撃破されました` | `击毁了` |
+| `NET_UNIT_KILLED_FM` | `abgeschossen` | `сбил` | `abattu` | `撃墜されました` | `击落了` |
+| `NET_UNIT_CRITICAL_HIT_BURN` | `in Brand gesetzt` | `поджёг` | `mis en feu` | `火が\t着きました` | `的攻击引燃了` |
+| `NET_PLAYER_HAS_CRASHED` | `ist abgestürzt.` | `разбился` | `s'est écrasé.` | `は\t墜落しました` | `已坠毁。` |
+
+All 21 languages are in
+[../data/hudmsg_phrases_2.61.0.64.json](../data/hudmsg_phrases_2.61.0.64.json).
+Notes on the lang cells [verified, lang files 2.61.0.64]:
+
+- The Chinese cells put a zero-width space (U+200B) between the characters
+  (removed in the table above). The Japanese cells hold `\t` break hints. The
+  engine lang loader turns `\t`, `\n` and `\r` into a tab, a newline and a
+  carriage return (`prog/engine/coreUtil/localization.cpp` in DagorEngine).
+  Whether the hints reach the 8111 text was not checked.
+- Some cells hold the English text: `NET_UNIT_CRITICAL_HIT` and
+  `NET_UNIT_SEVERE_DAMAGE` in Serbian, Hungarian, Romanian and HChinese, and
+  `NET_PLAYER_SHOT_BY_AIR_DEFENCE` in Serbian, Romanian and HChinese.
+- Turkish and Hungarian verbs end with a colon (`imha etti:`); Korean verbs
+  end with `↓` (`격파  ↓`).
+- The older passive keys (`NET_UNIT_KILLED_BY_PLAYER`, `NET_PLAYER_KILLED_BY_PLAYER`,
+  `NET_CRITICAL_HIT`, `NET_CRITICAL_HIT_BURN`, `NET_PLAYER_GM_KILLED_BY_UNIT`,
+  "destroyed by" and so on) are not used by the current battle log script. Some
+  languages hold the active form there (Serbian `uništio`), so they do not
+  mark a passive line.
+- No battle log key holds an assist. Assist text is only in reward strings.
+
+Award lines of another player (`HUD_MSG_STREAK_EX`, `msgStreakToText`) are
+`"<unit name> <text>"`. The text is `loc("streaks/<id>/other")`, or, when that
+cell is empty, `format(loc("streaks/default/other"), loc("streaks/<id>"))`
+(`getLocForStreak` in `scripts/streaks.nut`). `streaks/default/other` is
+`has achieved "%s"` in English, `hat "%s" erreicht` in German and
+`%s kitüntetést kapott.` in Hungarian (the award name first).
+
 ## `GET /gamechat`
 
 `/gamechat` reports the in-battle chat.
@@ -405,8 +476,13 @@ works without the socket.
   [verified, static analysis, 2026-11]
 - The server accepts GET only.
 - The retail client binds the `127.0.0.1:8111` family.
-- The feature is opt-in. The `allowWebUi` option gates the server. The option
-  is off by default.
+- In normal battles the server runs with no player setting: players do not
+  turn it on, and there is no option to turn it off [observed, 2026-12].
+  `allowWebUi` is a per-mission setting of the custom battle briefing
+  (`briefing.nut` writes `allowWebUi` into the mission settings from
+  `USEROPT_ALLOW_WEB_UI`) and a custom difficulty option (`allow_web_ui`). The
+  options menu shows its web map button when `webui.get_port()` is not 0
+  [verified, script, 2.61]. The server only answers while the game runs.
 - The data rate is low. The UI polls at 2 Hz. A client that polls faster gains
   little, because the server updates the values at the game tick.
 
@@ -416,12 +492,11 @@ The map HTTP listener has no authentication, no Origin check, and no Host check.
 The listener sets `Access-Control-Allow-Origin: *`. The engine source binds
 `0.0.0.0` on the base implementation
 (`prog/gameLibs/webui/httpserver.cpp` in DagorEngine). The retail client uses
-the `localhost:8111` family. When the feature is on, any LAN peer, or any web
+the `localhost:8111` family. While the game runs, any LAN peer, or any web
 origin that the user visits, can read the live telemetry. The listener holds no
 account token. So the exposure is telemetry and phishing, not account access.
 
-Do not expose the port beyond localhost. Keep `allowWebUi` off unless a local
-tool needs it.
+Do not expose the port beyond localhost.
 
 ## Repository status
 
