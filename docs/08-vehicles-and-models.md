@@ -679,6 +679,23 @@ mortars and the old Soviet smoke barrels), `maxDeltaAngle` (20, 30 or 40),
 5 s for mortars and barrels) and `smokeTime` (20 s). The meaning of
 `maxDeltaAngle` for a smoke grenade is not known.
 
+**The cloud in the running game.** Each grenade makes one ECS entity when it
+lands. Its archetype carries `smoke__pos` (12-byte float3, world position of
+the cloud centre), `smoke__radius` (float, per entity; 9.0 on a Merkava Mk.4M grenade, which
+equals its `smokeShellRad`; smoke shells and other launchers were not checked),
+`smoke__time` (float, remaining life, counts down from `smokeTime` 20 s),
+`smoke__activate_time` (float, counts down to about 0, then the cloud is
+active), `smoke__fx_time` (float, `smoke__time` minus 4 s), `smoke__fx_id`,
+`smoke__smokeFxName` (inline string, `smokescreen_medium` on a Merkava
+Mk.4M), `smoke__transparent_for_thermal` (u8) and
+`smoke__target_signature_type_flags` (i32 25). The entity is removed when
+`smoke__time` ends. These components are not in the registry until the first
+smoke of the session spawns. The `smoke_occluder__*` names in the published
+ECS hash list did not resolve on the tank cloud. [verified live, test drive,
+2026-12-08: one Merkava salvo gave 3 entities, two centres 12.6 m ahead of
+the tank and 2.2 m up, one 30 m ahead; one entity started 4.7 s after the
+others]
+
 **Direction is in the model, not the data.** Each `emtr_mortar_flame_NN` node
 in `<resource>_skeleton` has its own orientation; the local +X axis is the
 launch direction (it points out of the tube: forward and up, toward the
