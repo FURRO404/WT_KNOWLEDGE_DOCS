@@ -48,7 +48,7 @@ term that no chapter covers has no link.
   warpoints (`warpoints.blk`).
 - **Golden Eagles (GE)**: the premium currency, bought with real money. The
   `char` server calls it gold (`goldBalance`, `costGold`). TSS prize pools pay
-  in it. See [05 §4.1](05-char-server-api.md#41-the-profile-blob).
+  in it. See [05 §4.4](05-char-server-api.md#44-success-response-the-profile-blob).
 - **premium vehicle**: a vehicle that a player buys and does not research. Its
   `wpcost.blk` block has `costGold`. See
   [07 §6.4](07-terrain-maps-and-missions.md#64-reward-multiplier-for-bases).
@@ -69,7 +69,7 @@ term that no chapter covers has no link.
   [03 §2.4b](03-replays.md#24b-spawns-ecs-messages-and-damage-state).
 - **stock**: the default state. A stock vehicle has no researched
   modifications. A stock skin or decal is one that every player can get. See
-  [05 §4.5](05-char-server-api.md#45-player-cosmetics-and-awards).
+  [05 §3.12](05-char-server-api.md#312-cosmetics-names-and-sources).
 - **loadout / weapon preset**: the weapons and ammo that a player takes into
   battle. Aircraft presets are in the unit BLK `WeaponSlots`. See
   [08 §3.5](08-vehicles-and-models.md#35-weapon-loadouts).
@@ -86,7 +86,7 @@ term that no chapter covers has no link.
   [04](04-localhost-8111-api.md).
 - **hangar**: the main menu, where a player picks vehicles, loadouts and skins.
   The `char` profile holds a `hangar` block with the state of each vehicle. See
-  [05 §4.5](05-char-server-api.md#45-player-cosmetics-and-awards).
+  [05 §3.2](05-char-server-api.md#32-ano_get_bin-owned-cosmetics-and-hangar-state).
 - **Random Battles**: the main matchmade PvP mode. The replay CDN also keeps
   their server replays. See [10 §7a](10-sre-tss-info.md#7a-warthundercom-replay-page).
 - **Custom battles**: sessions that a player hosts. A user mission runs there
@@ -134,19 +134,19 @@ term that no chapter covers has no link.
 - **decal / decoration**: cosmetic items for a vehicle. A decal is a picture
   on the surface. A decoration is a 3D item on the vehicle, and the `char`
   server calls it an attachable. See
-  [05 §4.5](05-char-server-api.md#45-player-cosmetics-and-awards).
+  [05 §3.12](05-char-server-api.md#312-cosmetics-names-and-sources).
 - **workshop skin (UGC)**: a skin that a player made. Its resource id is a
   UUID. The client caches it in `cache/contentUGC/`. See
-  [05 §4.5](05-char-server-api.md#45-player-cosmetics-and-awards),
+  [05 §3.12](05-char-server-api.md#312-cosmetics-names-and-sources),
   [08 §2.7](08-vehicles-and-models.md#27-aircraft-and-cached-skins).
 - **Marketplace**: the Gaijin trade site for tradable items, for example some
-  skins and decals. See [05 §4.6](05-char-server-api.md#46-marketplace-and-inventory-reads).
+  skins and decals. See [05 §3.13](05-char-server-api.md#313-marketplace-and-inventory-reads).
 - **warbonds / trophies**: a warbond is a currency for a special shop. A
   trophy is a reward container. The profile blob holds `warBonds` and
-  `trophies`. See [05 §4.1](05-char-server-api.md#41-the-profile-blob).
+  `trophies`. See [05 §4.4](05-char-server-api.md#44-success-response-the-profile-blob).
 - **unlock / award / title**: account achievements. The `unlocks` dict holds
   achievements, challenges, medals and Steam trophies. See
-  [05 §4.5](05-char-server-api.md#45-player-cosmetics-and-awards).
+  [05 §3.1](05-char-server-api.md#31-ano_get_public_userstat-public-profile-and-awards).
 - **hit camera**: the view that shows the path and the effect of a hit. It
   can save the hit as a file. See
   [06 §3.6](06-ballistics-and-armor.md#36-saved-hit-files-replayhits).
@@ -170,7 +170,7 @@ term that no chapter covers has no link.
 - **BBF3**: a binary BLK layout that starts with `\0BBF`. Some `char` read
   answers use this form, for example `cln_get_meta_blk`. Most other answers
   use FAT. See [02 §2.7](02-file-formats.md#27-the-modern-bbf3-format-leading-bytes-0bbf-version-3),
-  [05 §2.1](05-char-server-api.md#21-success-response).
+  [05 §2.4](05-char-server-api.md#24-success-response).
 - **`.blkx`**: a JSON copy of a BLK file, used by the public datamine mirror.
   See [02](02-file-formats.md).
 - **DDSx / dxp**: the Dagor texture format and its pack. See [02](02-file-formats.md).
@@ -244,7 +244,7 @@ term that no chapter covers has no link.
 - **game version / build**: the 4-part version, for example `2.59.0.54`. The
   datamine `version` file, the replay header and the `char` header
   `gameVersion` carry it. See [02 §1.5](02-file-formats.md#15-the-datamine-file-set),
-  [05 §3.1](05-char-server-api.md#31-headers).
+  [05 §4.2](05-char-server-api.md#42-headers).
 - **`wpcost.blk`**: the per-unit economy file in `char.vromfs.bin`. It holds the
   economic ranks, the rank, `costGold` and the `weaponDamage` of each weapon
   preset. See [08 §5](08-vehicles-and-models.md#5-battle-rating),
@@ -395,29 +395,29 @@ term that no chapter covers has no link.
   [10](10-sre-tss-info.md).
 - **`ano_*`**: public read actions of the `char` server, for example
   `ano_get_bin` and `ano_get_public_userstat`. See
-  [05 §4.5](05-char-server-api.md#45-player-cosmetics-and-awards).
+  [05 §3](05-char-server-api.md#3-data-reads).
 - **read path / write path**: `GET /json` reads data. `POST /char` writes data
   with a FAT body. The action name and the JWT go in headers. See
-  [05 §2](05-char-server-api.md#2-read-path-get-json),
-  [05 §3](05-char-server-api.md#3-write-path-post-char).
+  [05 §2.3](05-char-server-api.md#23-read-transports),
+  [05 §4](05-char-server-api.md#4-state-changing-actions).
 - **`token` header**: the HTTP header that carries the JWT. It is the only
-  credential. See [05 §1.4](05-char-server-api.md#14-how-the-client-presents-the-jwt).
+  credential. See [05 §2.2](05-char-server-api.md#22-the-token-header).
 - **circuit blk**: the config that the client gets from
   `public-configs.warthunder.com`. It names the `char` host of a region. See
   [05](05-char-server-api.md).
 - **profile blob**: the account state that the server sends after a write.
-  See [05 §4.1](05-char-server-api.md#41-the-profile-blob).
+  See [05 §4.4](05-char-server-api.md#44-success-response-the-profile-blob).
 - **`!ERROR:<CODE>`**: the text body of a failed write. See
-  [05 §3.4](05-char-server-api.md#34-failure-response).
+  [05 §4.5](05-char-server-api.md#45-failure-response).
 - **account uid (`userId`)**: the id of a player account. The JWT `uid` claim
   holds it. Do not mix it up with the unit uid of a replay. See
-  [05 §1.2](05-char-server-api.md#12-jwt-claims).
+  [05 §1.6](05-char-server-api.md#16-jwt-claims).
 - **inventory service / itemdef**: the Gaijin item store of tradable items.
   An item definition (`itemdefid`) describes one item. See
-  [05 §4.6](05-char-server-api.md#46-marketplace-and-inventory-reads).
+  [05 §3.13](05-char-server-api.md#313-marketplace-and-inventory-reads).
 - **hash name**: the Marketplace key of an item, for example
   `ugcitem_<itemdefid>`. See
-  [05 §4.6](05-char-server-api.md#46-marketplace-and-inventory-reads).
+  [05 §3.13](05-char-server-api.md#313-marketplace-and-inventory-reads).
 
 ## TSS and squadron battles
 

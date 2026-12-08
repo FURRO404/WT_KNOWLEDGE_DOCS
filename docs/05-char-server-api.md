@@ -1,125 +1,290 @@
 # War Thunder `char` server API and JWT auth
 
 > Initial research: llamaz (https://github.com/llama-for3ver), Lux, and axiangcoding (https://github.com/axiangcoding).
-> Contributors: DagorEngine by Gaijin Entertainment (the BLK wire format). https://github.com/GaijinEntertainment/DagorEngine
+> Contributors: DagorEngine by Gaijin Entertainment (the BLK wire format and the `yuplay2auth` login library). https://github.com/GaijinEntertainment/DagorEngine
 
-This document describes the War Thunder online `char` server API and its JWT
-authentication. The source is empirical research against the live server on a
-throwaway account, plus the datamine (v2.57.x) and the retail `aces` binary.
+This document describes the War Thunder online `char` server API and the login
+that mints its JWT. The sources are empirical research against the live server
+on a throwaway account, clients that use these requests in production, the
+datamine (v2.57.x), the retail `aces` binary, and the public DagorEngine
+`yuplay2auth` login library.
+
+The document has three parts:
+
+* Section 1: how to mint a token for your own account.
+* Sections 2 and 3: requests that only get data.
+* Section 4: actions that change the account state.
 
 The `char` server holds the account profile, the economy, and the clan data.
-The endpoint is a per-region host, for example
-`https://char-lw-nl-005-2.warthunder.com`. The client selects a host from a
-"circuit blk" that it pulls from `public-configs.warthunder.com`.
+Each item has a tag:
+
+* [verified]: seen working in a client or in recorded answers.
+* [source]: read from the client code or the DagorEngine source, not tried live.
+* [unverified]: reported or inferred, not proven.
+
+All ids, nicks and tokens in the examples are placeholders.
 
 For the DataBlock (BLK) binary format, see
 [02-file-formats.md](02-file-formats.md). This document names the two BLK
-variants (FAT `0x01` and BBF3) but does not re-explain the format.
-
-For the repositories and tools, see also
+variants (FAT `0x01` and BBF3) but does not re-explain the format. For the
+squadron rating fields, see [10-sre-tss-info.md](10-sre-tss-info.md) section 9.
+For the repositories and tools, see
 [09-tooling-and-repos.md](09-tooling-and-repos.md).
 
 ---
 
-## 1. Authentication
-
-### 1.1 The JWT
+## 1. Mint a token (login)
 
 The `char` server authenticates each request with a JWT (JSON Web Token). The
-Gaijin auth server issues the JWT when the player logs in.
+Gaijin auth server issues the JWT when an account logs in with its email and
+password. Use this only for your own account.
 
-The JWT is an RS256 token of about 1 KB. Its life is 30 days.
+### 1.1 The login request
 
-### 1.2 JWT claims
+* URL: `https://auth.gaijinent.com/login.php`. The client config also names
+  the fallback host `auth-fallback.gaijinent.com`. [verified; the fallback is
+  from config only]
+* Method: `POST`.
+* `Content-Type: application/x-www-form-urlencoded`.
+* The answer is JSON, with HTTP 200 for a success and for most failures.
 
-The JWT has three segments. The payload segment holds:
+The minimal form works: [verified]
 
-    app_perm   = the War Thunder application id
+| Field | Type | Value |
+|---|---|---|
+| `login` | string | the account email |
+| `password` | string | the account password |
+| `v` | int | `2` (the login protocol version) |
+| `lang` | string | optional, for example `en` |
+
+The game client sends more fields. Clients that copy this form also work:
+[verified]
+
+| Field | Type | Value |
+|---|---|---|
+| `game` | string | `wt` |
+| `gapp_id` | int | `50278`, the War Thunder production app id. `50277` and `50276` are the dev and nightly ids. |
+| `meta` | int | `1` adds the `meta` block to the answer (section 1.3). |
+| `client` | string | the machine id. The server does not check it: any value works. |
+
+Headers that the game client sends, and that work: [verified]
+
+    User-Agent: yuplay2 lib / WarThunder
+    X-Client-Id: <the same value as client>
+
+A login without these headers also works, so the server does not require
+them. [verified]
+
+Other fields from the DagorEngine login library: [source]
+
+* `declient=<machine id>` instead of `client`, when the client does not want
+  to register the machine.
+* `nojwt=1`, sent when the client has no app id. The answer then holds no JWT.
+* `2step=<code>`, for the second step of a two-step login (section 1.4).
+* `distr=<distributor>`, a distribution tag.
+
+One third-party client also sends `jwt_public_key` (an RSA public key). This
+is only for signed `/call_signed/` requests, not for the `char` server.
+[unverified]
+
+### 1.2 Example
+
+    POST /login.php HTTP/1.1
+    Host: auth.gaijinent.com
+    User-Agent: yuplay2 lib / WarThunder
+    Content-Type: application/x-www-form-urlencoded
+
+    login=<email>&password=<password>&v=2&game=wt&gapp_id=50278&meta=1&client=0
+
+### 1.3 Success response
+
+On success, `status` is `OK`. The JSON holds: [verified]
+
+| Field | Type | Meaning |
+|---|---|---|
+| `status` | string | `OK` |
+| `jwt` | string | the RS256 JWT, about 1 KB. This is the `char` credential. |
+| `token` | string | a 64-character session token. It is not the JWT. |
+| `token_exp` | int | `3600`. The life in seconds of the session `token`, not of the JWT. |
+| `user_id` | string | the account uid (digits) |
+| `nick` | string | the game nick |
+| `nickorig` | string | the nick as registered |
+| `gjnick` | string | the Gaijin account nick |
+| `login` | string | the login email |
+| `lang`, `country` | string | language and country, two letters |
+| `tags` | string | comma list, for example `email_verified,lang_en,player_wt,sso,...` |
+| `level` | string | account level, for example `normal` |
+| `auth` | string | the login method, for example `login` |
+| `reg_time` | string | registration time, Unix seconds |
+| `meta` | object | only with `meta=1`. It holds `doc` (JSON text with the accept times of the EULA, privacy policy and terms), `ip`, `geo_city`, `geo_country`, `r_tags` and `type_registration`. |
+
+The DagorEngine library also reads `nicksfx` (a nick suffix). [source]
+
+Do not use `token_exp` as the life of the JWT. Read `exp` from the JWT
+(section 1.6). A client that used `token_exp` logs in every hour for nothing.
+[verified]
+
+### 1.4 Two-step login (2FA) [source]
+
+The account may have a second factor. The login then answers `status: 2STEP`
+with no JWT. The answer holds:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `userId` | string | the account uid |
+| `requestId` | string | the id of this login attempt |
+| `hasGjPass` | bool | the account uses the Gaijin Pass app |
+| `hasTwoStepEmail` | bool | the account gets a code by email |
+| `hasWTR` | bool | a third authenticator kind; its meaning is not known |
+
+The client then sends the same login again with the field `2step=<code>`. A
+wrong code gives `status: 2STEPERROR`. None of the clients in this research
+used an account with 2FA, so this flow is not tried live.
+
+### 1.5 Login failure
+
+A failed login has a `status` other than `OK`, and often an `error` field.
+The HTTP status is usually 200.
+
+Seen live: [verified]
+
+    {"status":"ERROR","error":"IP_ADDRESS_FORBIDDEN"}   the IP address is banned
+    HTTP 429                                             rate limited
+
+The `status` values that the DagorEngine library knows: [source]
+
+    OK  ERROR  LOGINERROR (wrong login or password)  EXPIRED  FROZEN
+    ERASED (profile deleted)  NOEULA  2STEP  2STEPERROR
+    NEED_2STEP (the action needs a two-step login)  RETRY  UPDATE
+    FORBIDDEN  NOTFOUND  WRONGEMAIL
+
+`FROZEN` with an `error` text that holds `Account bruteforce` means that the
+account is locked after too many bad passwords. [source]
+
+### 1.6 JWT claims
+
+The JWT has three base64url segments. The header is
+`{"alg":"RS256","typ":"JWT","kid":"<key id>"}`. The payload holds: [verified]
+
+    app_perm   = 50278 (the War Thunder app id)
     prj        = warthunder
-    uid        = <account uid>
+    uid        = <account uid, as a string>
     nick       = <account nick>
-    exp, iat   = numeric times. exp - iat = 720 hours (30 days).
+    exp, iat   = Unix seconds. exp - iat = 2 592 000 (30 days).
     perm       = ["login.can", "private_data.token_env.production"]
-    tags/tgs   = "diffcurr,email_verified,lang_en,player_wt,sso,
+                 (the order varies)
+    tgs        = "diffcurr,email_verified,lang_en,player_wt,sso,
                   sso_allowed_post,..."
+    auth       = login
     lng, cntry = language, country
     fac, loc, slt = opaque values
     iss, kid   = issuer and key id
 
-The payload is base64url text, so a reader can decode it to get `uid` and
-`exp` without the key. The client does not verify the RS256 signature. The
-`char` server is the party that verifies the signature.
+A reader can decode the payload to get `uid` and `exp` without the key. The
+client does not verify the signature. The `char` server verifies it.
 
-### 1.3 Refresh
+### 1.7 Lifetime and renewal
 
-The refresh is proactive: a client renews the token before `exp`. The `char`
-API also returns a JSON error with `TOKEN_EXPIRED` or `INVALID_TOKEN` when it
-rejects the token, which a client can treat as a signal to log in again.
+* The JWT of an account without 2FA lives 30 days. [verified]
+* The JWT of an account with 2FA lives about 24 hours. For a long-lived token,
+  use an account without 2FA. [verified]
+* No refresh request for the JWT is known. To renew it, log in again before
+  `exp`. Keep a margin, for example one minute to one hour. [verified]
+* A `GET /json` read answers the JSON errors `TOKEN_EXPIRED` or
+  `INVALID_TOKEN` when it rejects the token (section 2.5). Treat these two
+  codes as the signal to log in again. [verified]
+* On `POST /char`, the error code for a bad token is not known. [unverified]
+* The DagorEngine library can log in again with the session `token` (form
+  field `token`) at a separate token-login URL. That URL is not in the public
+  source. [source]
 
-### 1.3.1 Login limits (IP ban)
+### 1.8 Login limits (IP ban)
 
-The login endpoint is `https://auth.gaijinent.com/login.php` (POST, form
-fields `login`, `password`, `v=2`, `lang`). On success the JSON body holds
-`jwt`. On failure it holds `status` and often an `error` field, with HTTP 200.
-
-Many logins from one IP address likely cause an IP ban (not proven). Observed case: a login
-about every 2 s for some days. After that, each login from that IP returns
-HTTP 200 with:
-
-    {"status":"ERROR","error":"IP_ADDRESS_FORBIDDEN"}
-
-The ban applies to the IP address, not to the account. Thus:
+Many logins from one IP address likely cause an IP ban (not proven). Observed
+case: a login about every 2 s for some days. After that, each login from that
+IP returned HTTP 200 with `IP_ADDRESS_FORBIDDEN`. The ban applies to the IP
+address, not to the account. [verified]
 
 * Log in once and keep the JWT for its 30 day life. Do not log in per request.
+* Share one login between parallel requests. Do not let each request log in.
 * On a failed login, wait before the next attempt (back off). Wait longer on
-  `IP_ADDRESS_FORBIDDEN` or HTTP 429.
+  `IP_ADDRESS_FORBIDDEN` or HTTP 429, for example 15 minutes and more.
 * A `char` error about the requested id is not a token fault. Do not log in
   again for it.
 
-### 1.4 How the client presents the JWT
-
-The client sends the JWT in the `token` HTTP header on every `char` request
-(read and write). The `token` header is the only credential. There is no
-request signature.
+A login takes about 4 s. [verified]
 
 ---
 
-## 2. Read path: `GET /json`
+## 2. Request basics
 
-* Endpoint: `https://char-<region>.warthunder.com/json`
-* Method: `GET`.
-* The action name and every parameter are HTTP headers.
-* The JWT is the `token` header.
+### 2.1 Hosts
 
-Example:
+The `char` endpoint is a per-region host, for example
+`https://char-lw-nl-005-2.warthunder.com`. Hosts `-2` to `-5` exist. The client
+selects a host from a "circuit blk" that it pulls from
+`public-configs.warthunder.com`. [verified]
 
-    GET /json HTTP/1.1
-    action: <action name>
-    token: <JWT>
-    <param header>: <value>
+### 2.2 The `token` header
 
-### 2.1 Success response
+The client sends the JWT in the `token` HTTP header on every `char` request,
+read and write. The `token` header is the only credential. There is no
+request signature. [verified]
+
+### 2.3 Read transports
+
+A read action works on two transports. The action name, the token and every
+argument are HTTP headers on both. There is no body. [verified]
+
+* `GET https://char-<host>.warthunder.com/json`
+* `POST https://char-<host>.warthunder.com/char` with no body.
+
+The two transports give the same success body. They differ in the failure
+body (section 2.5).
+
+Header values must be Latin-1. A client library may refuse to send other
+characters. [verified]
+
+Some actions also need the platform headers `platform: PC` and
+`platform_id: 2`. The game client sends `platform_id: 9` on writes
+(section 4.2). [verified]
+
+### 2.4 Success response
 
 The success response is a binary DataBlock. Two formats occur. See
-[02-file-formats.md](02-file-formats.md) for the format details.
+[02-file-formats.md](02-file-formats.md) for the format details. [verified]
 
 * FAT, first byte `0x01`. Most read answers use this format. The `/char`
   write-success profile blob also uses this format.
 * BBF3, first five bytes `00 42 42 46 03` (`\0BBF\3`). The older format. Some
-  read answers still use it.
+  read answers still use it, for example `cln_get_meta_blk`.
 
-The decoder picks the format from the leading bytes, so the caller needs no
-change.
+A decoder picks the format from the leading bytes. Some decoders wrap the
+result in a `root` block. Unwrap it before you read the fields. A list with one
+item decodes as a single object, not a list. [verified]
 
-### 2.2 Failure response
+The game client asks for a compressed answer with the header
+`chardcompressedanswer: on`. The first body byte is then the codec (`b` =
+bzip2). A client that does not send this header gets the plain blob.
+[verified]
 
-The failure response is a small JSON body:
+### 2.5 Failure response
 
-    {"result":{"success":false,"error":"..."}}
+* `GET /json`: HTTP 200 with a small JSON body:
 
-A JSON body from a read is always an error. A success is always binary.
+      {"result":{"success":false,"error":"<CODE>"}}
 
-### 2.3 Read error codes
+  A JSON body from a read is always an error. A success is always binary.
+* `POST /char`: HTTP 200 with a text body `!ERROR:<CODE>`. A BLK success never
+  starts with `!` (`0x21`), so the first byte tells the two apart.
+
+[verified]
+
+HTTP errors also occur. Clients retry with a growing wait on HTTP 403 and on
+network errors. One client logs HTTP 503 as a rate limit. The exact meaning of
+403 and 503 is not known. [unverified]
+
+### 2.6 Read error codes
 
     LANGUAGE_REQUIRE            missing lang header
     CLAN_IS_NOT_EXISTS          unknown clan
@@ -128,236 +293,97 @@ A JSON body from a read is always an error. A success is always binary.
     PLATFORM_EXPECTED           action needs the platform headers
     BAD_ACTION                  the action name is in the binary but this
                                 cluster rejects it
+    BAD_REQUEST                 a bad argument value, for example sortField
+    BAD_USERID                  both userId and userid were sent
     FULL_DOWNLOAD_DENIED        the full profile blob is not downloadable
     UNKNOWN_USERID              needs a valid target uid
     UNKNOWN_STORAGE_TYPE        unknown storage type for a stored blob
     INVALID_VALUE               bad leaderboard params
+    INVALID_REQUEST             the action needs request params
     INVALID_PARAMS_NO_CACHE_ID  a request without its cache id
     INVALID_SHARD_ID_PROVIDED   a request with a bad shard id
+    DECLINE_TO_CREATE_NEW_PROFILE  the uid has no game profile
+    OBSOLETE_USER_PROFILE       an old account with no migrated profile
+    ACCESS_DENIED_FOR_OTHER_PROFILES  the action reads only your own profile
+    TOKEN_EXPIRED, INVALID_TOKEN      the JWT is rejected (section 1.7)
 
-### 2.4 Reads on `POST /char` with no body
-
-A read action also works as a `POST` to `/char` with no body. The action, the
-`token` and every parameter go in headers, as for `GET /json`. A failure then
-comes back as HTTP 200 with a `!ERROR:<CODE>` text body, not JSON. A success is
-the same binary DataBlock. [verified]
-
-Known read actions and their parameter headers: [verified]
-
-| Action | Parameter headers |
-|---|---|
-| `ano_get_public_userstat` | `userId` |
-| `ano_get_bin` | `userId` |
-| `ano_get_wishlist_json` | `userId` (JSON answer) |
-| `cln_clan_get` | `clanId` or `clanName`, plus `platform: PC`, `platform_id: 2` |
-| `cln_clan_find_by_prefix` | `tagPrefix` and/or `namePrefix`, `start`, `count`, `shortMode`, platform headers |
-| `cln_clan_get_leaderboard` | `start`, `count` (200 max), `sortField`, `seasonOrdinalNumber`, `shortMode`, platform headers |
-
-* `seasonOrdinalNumber: -1` selects the current season.
-* `shortMode: on` leaves out the member roster of each row. Without it, each
-  squadron row holds its full roster (about 13 KB).
-* A player id with no profile gives `DECLINE_TO_CREATE_NEW_PROFILE`. An old
-  account that has no migrated profile gives `OBSOLETE_USER_PROFILE`.
-
-### 2.5 Player search by nick
-
-The `char` server has no known nick lookup. The companion-app gateway has one,
-and it needs no token: [verified]
-
-    GET https://companion-app.warthunder.com/call/
-        ?nick=<prefix>&count=999&classname=eaw_Contacts
-        &method=jzx_findUsersByNickPrefix&v=9
-
-* The answer is a JSON object `{"<uid>": "<nick>", ...}`.
-* The match is a case-insensitive prefix match.
-* The answer is in uid order. Sort by nick length to put the exact match first.
-* An empty `nick` gives HTTP 500.
+[verified]
 
 ---
 
-## 3. Write path: `POST /char`
+## 3. Data reads
 
-* Endpoint: `https://char-<region>.warthunder.com/char`
-* Method: `POST`.
-* The action and the auth go in headers.
-* The parameters go in the request body as a binary DataBlock (FAT type
-  `0x01`). Send the body uncompressed. Do not send the `compr` header.
+These actions only get data. Each one is a read on `GET /json` or
+`POST /char` with no body (section 2.3).
+
+### 3.1 `ano_get_public_userstat`: public profile and awards
+
+The public profile of any player. [verified]
+
+Headers:
+
+| Header | Type | Value |
+|---|---|---|
+| `action` | string | `ano_get_public_userstat` |
+| `token` | string | the JWT |
+| `userId` | int | the target uid. `userid` also works. Send one of them only: both give `BAD_USERID`. |
 
 Example:
 
-    POST /char HTTP/1.1
-    action: <action name>
+    GET /json HTTP/1.1
+    Host: char-lw-nl-005-2.warthunder.com
+    action: ano_get_public_userstat
     token: <JWT>
-    uidHint: 100000001
-    Content-Type: application/octet-stream
-    gameVersion: 2.57.1.91
-    platform: PC
-    platform_id: 9
-    transactid: 7216550319341266796
-    rpver: 0    rsati: 0@00    rpsui: 0
-    <body = FAT 0x01 block of the action parameters>
+    userId: 100000001
 
-### 3.1 Headers
+Response: a FAT block of about 29 KB. Top-level fields:
 
-The retail client sends this header set (from its own logs):
+| Field | Type | Meaning |
+|---|---|---|
+| `userid`, `nick` | string | the account uid and nick |
+| `clanId`, `clanTag`, `clanName` | string | the squadron. Absent when the player has none. |
+| `clanMemberRole`, `clanType` | int | role in the squadron, squadron type |
+| `lastDay`, `registerDay` | int | last login and registration, Unix seconds |
+| `exp`, `expConverted` | int | account experience |
+| `numEliteUnits` | int | count of elite vehicles |
+| `title` | string | the title in use, an unlock id, or empty |
+| `titles.name` | string or list | the earned titles. A bare string when there is one. |
+| `icon`, `iconName`, `frame`, `background`, `shcType` | | avatar and card look |
+| `penaltyStatus` | string | `CLEAN`, `DEVOICE` (chat ban) or `BAN` |
+| `era.<country>` | block | highest rank per class (`Aircraft`, `Tank`, `Ship`, `Helicopter`, `Boat`, `Human`). `-1` where the tree is not open. |
+| `unitsPerCountry.<country>` | block | `numUnits`, `numEliteUnits` |
+| `aircrafts`, `slots` | block | per-country counts |
+| `summary.<bucket>.<difficulty>` | block | totals per game type. Buckets: `pvp_played`, `skirmish_played`, `single_played`, `campaign_played`, `dynamic_played`, `builder_played`, `other_played`. Difficulties: `arcade`, `realistic`, `hardcore`. Each holds `missionsComplete`, `victories`, and per vehicle class (`fighter`, `tank`, `SPAA`, `ship`, ...) `timePlayed` (s), `air_kills`, `ground_kills`, `naval_kills`, `respawns`, plus `*_ai` and `*_bot` kill counts. |
+| `userstat.<mode>.total.<unit>` | block | per-vehicle lifetime counters: `flyouts`, `deaths`, `victories`, `defeats`, `air_kills`, `ground_kills`, `naval_kills`, `wp_total`, `online_exp_total`, `was_in_session`. A zero is left out. Modes seen: `none`, `arcade`, `historical`. |
+| `leaderboard.<queue>` | block | per-queue standings, for example `air_realistic`, `tank_arcade`, plus `arcade`, `historical`, `simulation`. `value_total.<metric>` is all time, `value_inhistory.<metric>` is the last month. Each metric has the value and `idx`, the global position, zero-based (`-1` = no standing). Random Battles only. |
+| `unlocks` | dict | every award as `{type, stage?}` |
+| `closedUnlocks`, `classinessAwards` | dict | seen empty |
 
-    action  gameVersion  comprTypes  internalIp  platform  platform_id
-    uidHint  token  rpver  rsati  rpsui  transactid
-    Content-Type: application/octet-stream  compr  Expect:
-
-Header notes:
-
-    token       the JWT. The only credential.
-    uidHint     the client's local session uid. It is not derived from the
-                token and not checked against it client-side.
-    gameVersion the server validates it. A stale build gets
-                !ERROR:INVALID_VERSION. Send the current datamine version, for
-                example 2.57.1.91.
-    transactid  a 63-bit CSPRNG value. Reused across retries as an idempotency
-                key.
-    rpver, rsati, rpsui   session counters. Default values are tolerated.
-
-### 3.2 Compression
-
-Do not send the `compr` header for the body unless you reproduce the client's
-exact compression framing. With `compr` present the server tries to decompress
-the body and returns `INCORRECT_DATA_RECEIVED<N>`. Plain bodies are accepted.
-
-The retail client asks for a compressed answer with
-`chardcompressedanswer: on`. The first answer body byte is then the codec
-(`b` = bzip2). A client that does not ask for compression gets the plain blob.
-
-### 3.3 Success response
-
-The success response is the account profile blob as a FAT block (first byte
-`0x01`). One recorded success is 378 599 bytes with 22 379 leaf values. See
-section 4 for what the blob holds.
-
-A body that the decoder cannot read does not mean that the write failed. In
-one recorded case the success body did not decode, but the `userlogs` entry
-showed that the server applied the write.
-
-### 3.4 Failure response
-
-The failure response is a `!ERROR:<CODE>` text body, for example:
-
-    !ERROR:INVALID_GOODS_COST
-    !ERROR:RESOURCE_ALREADY_EXIST
-    !ERROR:UNLOCK_NOT_FOUND
-
-### 3.5 JSON body variant (`EATT_JSON_REQUEST`)
-
-Some `char` actions use `char_send_custom_action(action, EATT_JSON_REQUEST,
-blk, text, -1)` instead of `char_send_blk`. The framing is the same request
-with the body replaced:
-
-* The body is the text payload (JSON, or a blk in text form).
-* The params blk rides as headers.
-* `Content-Type` stays `application/octet-stream`. The server picks the body
-  format from the action, not from the content type.
-
-For an inventory action, the `char` server forwards the body to the
-inventory service. An error then comes back as a `!ERROR:<CODE>` text body
-that carries that service's own JSON envelope:
-
-    !ERROR:<CODE>:{"response":{"success":false,"error":"<CODE>"}}
-
----
-
-## 4. What the server supplies to the client
-
-The client shows account data that the `char` server supplies. The client does
-not own this data. The server is authoritative, and each write answers with a
-new profile blob.
-
-### 4.1 The profile blob
-
-The write-success profile blob (section 3.3) is the account state. It holds:
-
-    resourcesInfo   owned resources, each with spendGold
-    goldBalance     the gold balance
-    attachables     per-vehicle mounted decorations
-    warBonds        warbond state
-    trophies        trophy state
-    userlogs        account event log (buy events are type 47)
-
-### 4.2 Read data
-
-The read path supplies the data for other screens of the client:
-
-* The public profile of a player: nick, clan, exp, an `unlocks` dict, and
-  stats.
-* The owned skins, decals and decorations of a player, and the skin last
-  selected on each vehicle: `ano_get_bin`. See section 4.5.
-* The public wishlist of a player: `ano_get_wishlist_json`, with the target id
-  in the `userId` header. The answer is JSON:
-  `{"userId", "units": [{"unit", "comment", "time"}]}`. [verified]
-* Actions that refuse a foreign id with `ACCESS_DENIED_FOR_OTHER_PROFILES`:
-  `cln_get_showcases`, `cln_get_users_terse_info`,
-  `cln_get_short_user_info_jwt`, `cln_get_partner_executed_unlocks`.
-  [verified]
-* The price and localisation table (about 20 MB) and the entitlement prices.
-* The meta block (BBF3).
-* Clan info and the member roster (`cln_clan_get`). For the squadron roster
-  and the SRE rating fields, see
-  [10-sre-tss-info.md](10-sre-tss-info.md) section 9.
-* Leaderboard pages. For the squadron leaderboard, see
-  [10-sre-tss-info.md](10-sre-tss-info.md) section 9.3.
-* News.
-
-### 4.3 Server-side rules for writes
-
-* The server re-prices each buy. It does not trust a cost that the client
-  sends.
-* A save to the account's own namespace (for example, mounted decorations)
-  writes the mounted list only. It cannot add a resource that the account does
-  not own.
-* The server gates operator tasks by role.
-
-### 4.4 Error code taxonomy
-
-Write and economy codes:
-
-    INVALID_GOODS_COST · RESOURCE_ALREADY_EXIST · NOT_ENOUGH_GOLD ·
-    UNLOCK_NOT_FOUND · INVALID_UNLOCK_NAME · BAD_INPUT_NAME · OFFER_NOT_FOUND ·
-    WARBOND_AWARD_INFO_NOT_FOUND_IN_CONFIG · TROPHY_CANT_BE_BOUGHT ·
-    WARBOND_NOT_ENOUGH_SHOP_LEVEL · ALREADY_UNLOCKED · UNLOCK_NOT_ALLOWED ·
-    UNLOCK_NAME_EXPECTED
-
-Framing and transport codes:
-
-    INVALID_VERSION · INCORRECT_DATA_RECEIVED<N> · INVALID_JSON_RECEIVED ·
-    REQUEST_GRANT_REWARDS_FAILED · INVALID_REQUEST · INVALID_VALUE ·
-    NAME_EXPECTED · NO_DATA_RECEIVED · PLATFORM_EXPECTED · LANGUAGE_REQUIRE ·
-    BAD_ACTION · UNKNOWN_STORAGE_TYPE · UNKNOWN_USERID
-
-Inventory codes:
-
-    INVENTORY_INVALID_OUTPUTITEMDEFID · INVENTORY_TRANSACTID_EXPECTED ·
-    INVENTORY_INVALID_MATERIAL · FEATURE_IS_NOT_PRESENT:<feature>
-
-Auth codes (from the JSON error body):
-
-    TOKEN_EXPIRED · INVALID_TOKEN
-
-### 4.5 Player cosmetics and awards
-
-Two public reads take the target id in the `userId` header and need only a
-service-account JWT. Send one id header only. With both `userId` and `userid`
-the server answers `BAD_USERID`. [verified]
-
-**Awards: `ano_get_public_userstat`.** The `unlocks` dict holds every award as
-`{type, stage?}`. One account held 750 entries:
+Awards: one account held 750 `unlocks` entries:
 
     achievement 434 · challenge 156 · medal 91 · trophy_steam 69
 
-`titles.name` lists the earned titles (a bare string when there is one), and
-`title` is the title in use. `closedUnlocks` and `classinessAwards` were empty.
 The profile holds no skins or decals. Unlock ids such as `ch_skins` or
 `decal_applied` record an action, not an item. [verified]
 
-**Cosmetics: `ano_get_bin`.** The answer is a FAT block of about 470 KB with
-these keys:
+Errors: `DECLINE_TO_CREATE_NEW_PROFILE` (a uid with no profile),
+`OBSOLETE_USER_PROFILE` (an old account with no migrated profile),
+`BAD_USERID`. [verified]
+
+### 3.2 `ano_get_bin`: owned cosmetics and hangar state
+
+The owned skins, decals and decorations of any player, and the skin last
+selected on each vehicle. [verified]
+
+Headers: `action: ano_get_bin`, `token`, `userId: <uid>` (one id header only,
+as in section 3.1).
+
+    GET /json HTTP/1.1
+    action: ano_get_bin
+    token: <JWT>
+    userId: 100000001
+
+Response: a FAT block of about 470 KB with these keys:
 
     serverTime registerTime expiredTimeCorrection clanId clanMemberRole
     clanType clanTag clanName hangar weapons modifications crews decals
@@ -382,7 +408,208 @@ these keys:
   inventory. It is not in `resourcesInfo`, and only the owner's own token can
   read the inventory. [inferred]
 
-**Names.** All from the game files:
+Errors: `UNKNOWN_USERID` without a valid uid. [verified]
+
+Section 3.12 tells how to name these items.
+
+### 3.3 `ano_get_wishlist_json`: public wishlist
+
+Headers: `action: ano_get_wishlist_json`, `token`, `userId: <uid>`.
+[verified]
+
+The answer is JSON, not BLK:
+
+    {"userId": "<uid>",
+     "units": [{"unit": "<unit id>", "comment": "<text>", "time": <Unix s>}]}
+
+### 3.4 `cln_clan_get`: squadron, roster and ratings
+
+Headers: [verified]
+
+| Header | Type | Value |
+|---|---|---|
+| `action` | string | `cln_clan_get` |
+| `token` | string | the JWT |
+| `clanId` | int | the squadron id, or |
+| `clanName` | string | the full squadron name (Latin-1) |
+| `platform`, `platform_id` | string, int | `PC`, `2`. Sent by clients; whether they are required is not tested. |
+
+A `clanTag` header is used by one client. It is not verified. [unverified]
+
+Example:
+
+    GET /json HTTP/1.1
+    action: cln_clan_get
+    token: <JWT>
+    clanId: 1000001
+    platform: PC
+    platform_id: 2
+
+Response: a FAT block, sometimes wrapped in a block with a single key. Unwrap
+it until `members` is present. Fields: [verified]
+
+| Field | Type | Meaning |
+|---|---|---|
+| `_id` | string | squadron id |
+| `name`, `tag`, `lastPaidTag` | string | full name, tag with its decorations, last paid tag |
+| `slogan`, `desc` | string | slogan and description |
+| `status` | string | `open` when applications are open |
+| `autoaccept` | bool | applications are accepted at once |
+| `cdate`, `changed_time` | int | creation and change time, Unix seconds |
+| `creator_uid` | string | founder uid |
+| `members_cnt`, `mlimit` | int | member count and capacity |
+| `maxClanActivity` | int | activity cap |
+| `members` | list | the roster: `uid`, `nick`, `role`, `platform`, `max_unit_rank`, `date` (joined, Unix s), `initiator`, `initiator_nick` (who accepted the member; absent on founders). One member decodes as a single object. |
+| `member_ratings.<uid>` | block | per-member ratings, for example `dr_era5_hist` (personal SRE rating) |
+| `activity.<uid>` | block | per-member `exp`, `activity`, `cur`, `total`, `expActivity.<period>.activity`, `history` |
+| `astat` | block | squadron stats: `dr_era0..9_{arc,hist,sim}`, `ftime_hist`, `akills_hist`, `gkills_hist`, `battles_hist`, `wins_hist`, `deaths_hist`, `activity`, `clan_activity_by_periods` |
+
+After a season reset, an inactive squadron can lack `astat` and
+`member_ratings` but still have `members`. Treat that as 0 points. A deleted
+squadron answers `CLAN_IS_NOT_EXISTS`. [verified]
+
+### 3.5 `cln_clan_find_by_prefix`: squadron search
+
+Headers: [verified]
+
+| Header | Type | Value |
+|---|---|---|
+| `action` | string | `cln_clan_find_by_prefix` |
+| `token` | string | the JWT |
+| `namePrefix` | string | start of the name, as typed |
+| `tagPrefix` | string | start of the tag, lower case, with no decorations (`=ABC=` → `abc`) |
+| `start` | int | offset, `0` |
+| `count` | int | rows. The server returns 100 at most. |
+| `shortMode` | string | `on` leaves out the roster of each row (about 13 KB per row without it) |
+| `platform`, `platform_id` | string, int | `PC`, `2` |
+
+Send `namePrefix`, `tagPrefix`, or both. With both, the answer is the union.
+The tag matches the stored field `tagl` (the tag, lower case, decorations
+removed).
+
+Response: a block with a `clan` list. Each row holds `_id`, `tag`, `name`,
+`members_cnt`, `status`, and, without `shortMode`, the fields of section 3.4.
+An empty result has no `clan` key; it holds `endOfList`. [verified]
+
+### 3.6 `cln_clan_get_leaderboard`: squadron leaderboard
+
+Headers: [verified]
+
+| Header | Type | Value |
+|---|---|---|
+| `action` | string | `cln_clan_get_leaderboard` |
+| `token` | string | the JWT |
+| `sortField` | string | the `astat` column to sort by |
+| `start` | int | zero-based offset |
+| `count` | int | rows per page |
+| `seasonOrdinalNumber` | int | `-1` = the current season |
+| `shortMode` | string | `on` or `off` (as in section 3.5) |
+| `platform`, `platform_id` | string, int | `PC`, `2` |
+
+`sortField` values: [verified]
+
+* Accepted: `dr_era5_hist` (the squadron battle rating), `activity`,
+  `clan_activity_by_periods`.
+* `dr_era5_arc` is accepted, but it gives 0 for every squadron.
+* `dr_era5_sim` and `members_cnt` give `BAD_REQUEST`.
+
+The page cap is not settled: one source got 200 rows, another client caps a
+page at 100. [unverified]
+
+Example:
+
+    GET /json HTTP/1.1
+    action: cln_clan_get_leaderboard
+    token: <JWT>
+    sortField: dr_era5_hist
+    start: 0
+    count: 50
+    seasonOrdinalNumber: -1
+    shortMode: on
+    platform: PC
+    platform_id: 2
+
+Response: a block with a `clan` list (an empty page holds `endOfList`). Each
+row holds `pos` (zero-based rank on the whole board), `_id`, `tag`, `name`,
+`desc`, `slogan`, `region`, `members_cnt`, `status` and `astat` (section
+3.4). The sort value is `astat.<sortField>`. [verified]
+
+### 3.7 `cln_get_price_ex`: price and localisation table
+
+Headers: `action: cln_get_price_ex`, `token`. No arguments. [verified]
+
+Response: a FAT block of about 5.4 MB (about 20 MB as JSON). It has two
+top-level blocks, `Common` (the values) and `English` (a localised mirror).
+Each holds:
+
+    aircrafts skills exp_to_gold_rate xpRate wpRate xpFirstWinInDayMul
+    wpFirstWinInDayMul xpFirstBattleForDayMul wpFirstBattleForDayMul
+    xpRateForFirstBattlesOnAircraftMul unlocks unlockCrew unlockCrewGold
+    trophy warbonds items decals skins attachable discounts ...
+
+* `Common/attachable/<id>.costGold`: the server price of a decoration. `-1`
+  means not for sale. The same holds for `decals` and `skins`.
+* `Common/trophy/<id>`: the trophy boxes with price and prizes.
+* `Common/warbonds/WarBond/<season>`: the current warbond shop. The shop is
+  server-driven. It is not in the datamine.
+
+### 3.8 `cln_get_meta_blk`: meta block
+
+Headers: `action: cln_get_meta_blk`, `token`. No arguments. The answer is a
+small BBF3 block (about 660 bytes). Its content is not described. [verified]
+
+### 3.9 Other read actions
+
+These names are in the client. A call with no arguments gave the error in the
+last column, which names the missing argument. The arguments are from the
+client scripts and are not verified. [unverified unless marked]
+
+| Action | Known arguments | Answer to a bare call |
+|---|---|---|
+| `ano_get_external_ids` | `userid` | an 8-byte FAT block for the own uid (nearly empty). Meant to hold linked platform ids. |
+| `cln_get_entitlements_price_ex` | none | a 6-byte body that starts with `!` (an error) |
+| `cln_get_initial_meta` | `platform`, `platform_id` | `PLATFORM_EXPECTED`, then `NO_DATA_RECEIVED` with them [verified] |
+| `cln_get_news_ex` | `lang` | `LANGUAGE_REQUIRE` [verified] |
+| `cln_get_general_blk` | storage type, `name` | `UNKNOWN_STORAGE_TYPE` [verified] |
+| `cln_get_binary` | `name` | `NAME_EXPECTED`. The full profile blob gives `FULL_DOWNLOAD_DENIED`. [verified] |
+| `cln_get_leaderboard` | leaderboard params | `INVALID_VALUE` [verified] |
+| `cln_get_items_count_for_limit` | data | `NO_DATA_RECEIVED` [verified] |
+| `cln_get_events_winners` | data | `NO_DATA_RECEIVED` [verified] |
+| `cln_clan_get_log` | `clanId` | `NO_DATA_RECEIVED` [verified] |
+| `cln_ww_get_operation` | cache id | `INVALID_PARAMS_NO_CACHE_ID` [verified] |
+| `cln_ww_get_logs` | shard id | `INVALID_SHARD_ID_PROVIDED` [verified] |
+| `cln_find_users_by_nick_prefix` | `prefix` | `NO_DATA_RECEIVED` [verified] |
+| `ano_get_leaderboard_json`, `cln_get_leaderboard_json`, `cln_get_events_leaderboard`, `cln_clans_list_get_short_info` | not known | not tried |
+
+These answer `BAD_ACTION` on the production cluster: `cln_details`,
+`cln_legacy_get_userdata`, `cln_get_userstat`, `cln_get_ugc_items_info`.
+[verified]
+
+### 3.10 Reads refused for a foreign id
+
+These actions answer `ACCESS_DENIED_FOR_OTHER_PROFILES` for an id that is not
+the token's own: `cln_get_showcases`, `cln_get_users_terse_info`,
+`cln_get_short_user_info_jwt`, `cln_get_partner_executed_unlocks`.
+[verified]
+
+### 3.11 Player search by nick
+
+The `char` server has no known working nick lookup. The companion-app gateway
+has one, and it needs no token: [verified]
+
+    GET https://companion-app.warthunder.com/call/
+        ?nick=<prefix>&count=999&classname=eaw_Contacts
+        &method=jzx_findUsersByNickPrefix&v=9
+
+* The answer is a JSON object `{"<uid>": "<nick>", ...}`.
+* The match is a case-insensitive prefix match.
+* The server returns 300 results at most, whatever the `count`.
+* The answer is in uid order. Sort by nick length to put the exact match first.
+* An empty `nick` gives HTTP 500.
+
+### 3.12 Cosmetics: names and sources
+
+How to name the items of `ano_get_bin` (section 3.2). All from the game files:
 
 | Item | Lang key | Source |
 |---|---|---|
@@ -392,7 +619,7 @@ these keys:
 | Standard skin | `default_skin_loc` | `lang/unlocks_skins.csv` |
 | Decal | `decals/<id>` | `lang/unlocks_decals.csv`, `regional_decals.csv` |
 | Decoration | `attachables/<id>` | `lang/unlocks_attachables.csv` |
-| Workshop skin | none | item definition name (section 4.6) |
+| Workshop skin | none | item definition name (section 3.13) |
 
 `skins_localization.blk` maps pairs such as `germ_leopard_2a6/lederbraun` to
 `skin/ger_camo_lederbraun` (10153 pairs). These rules named all 312 skins and
@@ -419,34 +646,44 @@ ids) holds no decals. [verified]
 keyed by unit. Each block (a list when the unit has several) has a
 `marketplaceItemdefId`. The client reads this file to list Marketplace skins
 per vehicle. Join it with the item definition that has the UUID as its
-`resource` (section 4.6). This mapped all 5 owned workshop skins of the account
-above. A few itemdefs are listed for more than one unit. [verified]
+`resource` (section 3.13). This mapped all 5 owned workshop skins of the
+account above. A few itemdefs are listed for more than one unit. [verified]
 
-### 4.6 Marketplace and inventory reads
+### 3.13 Marketplace and inventory reads
 
 These services are not the `char` server, but they take the same JWT.
 
-**Item definitions.** `POST https://inventory-proxy-01.gaijin.net/char` with
-the headers `action: GetItemDefsClient`, `token: <JWT>`, `appid: 1067` and a
-JSON body `{"itemdefids": "<id>,<id>", "language": "english"}`. The ids are a
-comma string. A JSON array gives `!ERROR:INVENTORY_INVALID_PARAMETERS`. The
-answer is `response.itemdef_json`, about 2.7 MB with 2470 definitions, and it
-seems to hold the whole client catalog whatever ids are sent. [verified]
-Fields used:
+**Item definitions.** [verified]
+
+    POST https://inventory-proxy-01.gaijin.net/char
+    action: GetItemDefsClient
+    token: <JWT>
+    appid: 1067
+
+    {"itemdefids": "<id>,<id>", "language": "english"}
+
+The ids are a comma string. A JSON array gives
+`!ERROR:INVENTORY_INVALID_PARAMETERS`. The answer is `response.itemdef_json`,
+about 2.7 MB with 2470 definitions, and it seems to hold the whole client
+catalog whatever ids are sent. Fields used:
 
     itemdefid  name  marketable  market_hash_name  tags  icon_url
     meta = resourceType:t="skin"; resource:t="<uuid or resource id>"
 
+`GetInventory` (the own inventory) and `GetItemPrices` are on the same host.
+Their arguments are not described. [unverified]
+
 **Market search.** `POST https://market-proxy.gaijin.net/web` as a form:
+[verified]
 
     action=cln_market_search  token=<JWT>  skip  count (100 works)
     text  language=en_US  options=any_sell_orders  appid_filter=1067
 
 Without `token` the answer is `TOKEN_REQUIRED`. Each asset has `hash_name`,
 `name`, `price`, `depth` and `tags` (`type:skin|decal|attachable|chest|key|…`).
-The full War Thunder listing was 2829 items over 29 pages. [verified]
+The full War Thunder listing was 2829 items over 29 pages.
 
-**Hash name forms.**
+**Hash name forms.** [verified]
 
     ugcitem_<itemdefid>        workshop skins
     id<itemdefid>_<resource>   decals and decorations, e.g. id300016_direct_hit_decal
@@ -454,9 +691,206 @@ The full War Thunder listing was 2829 items over 29 pages. [verified]
 
 The resource id in the second form is the same id as in `resourcesInfo.core`.
 Stock, pack, event and esports skins are not Marketplace items. Of one
-account's 1315 resources, 16 had a listing. [verified]
+account's 1315 resources, 16 had a listing.
 
 **Listing page.** `https://trade.gaijin.net/market/1067/<hash_name>`, from the
 site's route `market/:app_id/:item_hash_name`. `/?a=<app>&n=<hash>` redirects
 there. [verified from the site bundle]
 
+---
+
+## 4. State-changing actions
+
+These actions change the account. They act on the token's own account. Use
+them only on your own account. This section lists only actions with known
+arguments.
+
+### 4.1 Request format
+
+* Endpoint: `https://char-<host>.warthunder.com/char`
+* Method: `POST`.
+* The action and the auth go in headers.
+* The arguments go in the request body as a binary DataBlock (FAT type
+  `0x01`). Send the body uncompressed. Do not send the `compr` header.
+
+Example:
+
+    POST /char HTTP/1.1
+    action: <action name>
+    token: <JWT>
+    uidHint: 100000001
+    Content-Type: application/octet-stream
+    gameVersion: 2.57.1.91
+    platform: PC
+    platform_id: 9
+    transactid: <random 63-bit integer>
+    rpver: 0    rsati: 0@00    rpsui: 0
+    <body = FAT 0x01 block of the action arguments>
+
+[verified]
+
+### 4.2 Headers
+
+The retail client sends this header set (from its own logs):
+
+    action  gameVersion  comprTypes  internalIp  platform  platform_id
+    uidHint  token  rpver  rsati  rpsui  transactid
+    Content-Type: application/octet-stream  compr  Expect:
+
+Header notes: [verified]
+
+    token       the JWT. The only credential.
+    uidHint     the client's local session uid. The server ignores it: the
+                actor is the token's account. Values 0, 1 and a wrong uid all
+                gave the same result.
+    gameVersion the server validates it. A stale build gets
+                !ERROR:INVALID_VERSION. Send the current datamine version, for
+                example 2.57.1.91.
+    transactid  a 63-bit random value. Reused across retries as an idempotency
+                key.
+    rpver, rsati, rpsui   session counters. Default values are tolerated.
+
+### 4.3 Compression
+
+Do not send the `compr` header for the body unless you reproduce the client's
+exact compression framing. With `compr` present the server tries to decompress
+the body and returns `INCORRECT_DATA_RECEIVED<N>`. Plain bodies are accepted.
+For a compressed answer, see section 2.4. [verified]
+
+### 4.4 Success response: the profile blob
+
+The success response is the account profile blob as a FAT block (first byte
+`0x01`). One recorded success is 378 599 bytes with 22 379 leaf values. The
+server is authoritative: each write answers with the new account state. The
+blob holds: [verified]
+
+    resourcesInfo   owned resources, each with spendGold
+    goldBalance     the gold balance
+    attachables     per-vehicle mounted decorations
+    warBonds        warbond state
+    trophies        trophy state
+    userlogs        account event log (buy events are type 47)
+
+A body that the decoder cannot read does not mean that the write failed. In
+one recorded case the success body did not decode, but the `userlogs` entry
+showed that the server applied the write. [verified]
+
+### 4.5 Failure response
+
+The failure response is HTTP 200 with a `!ERROR:<CODE>` text body. Some codes
+add `:<detail>`, for example `!ERROR:OFFER_NOT_FOUND:<offer>`. [verified]
+
+### 4.6 JSON body variant (`EATT_JSON_REQUEST`)
+
+Some `char` actions use `char_send_custom_action(action, EATT_JSON_REQUEST,
+blk, text, -1)` instead of `char_send_blk`. The framing is the same request
+with the body replaced: [verified]
+
+* The body is the text payload (JSON, or a blk in text form).
+* The params blk rides as headers.
+* `Content-Type` stays `application/octet-stream`. The server picks the body
+  format from the action, not from the content type.
+
+For an inventory action, the `char` server forwards the body to the
+inventory service. An error then comes back as a `!ERROR:<CODE>` text body
+that carries that service's own JSON envelope:
+
+    !ERROR:<CODE>:{"response":{"success":false,"error":"<CODE>"}}
+
+### 4.7 Known actions
+
+The body arguments are from the GUI scripts of the datamine (v2.57.x). "Live"
+means that the action was sent and the server answered with the listed codes.
+
+| Action | Body arguments (FAT block) | What it does | Status | Codes seen |
+|---|---|---|---|---|
+| `cln_buy_resource` | `name` (string, resource id), `type` (string: `skin`, `decal`, `attachable`, `ship_flag`), `unitName` (string), `cost` (int, SL), `costGold` (int, GE) | buys a skin, decal or decoration | live; success seen | `INVALID_GOODS_COST`, `RESOURCE_ALREADY_EXIST`, `NOT_ENOUGH_GOLD` |
+| `cln_buy_unlock` | `name`, `unitName`, `wpCost` (int), `goldCost` (int) | buys an unlock with a price | live | `BAD_INPUT_NAME` |
+| `cln_manual_reward_unlock` | `unlock` (string) | opens an unlock that is opened by hand | live | `INVALID_UNLOCK_NAME:<id>` |
+| `cln_require_unlock` | `id` (string, not `unlock`) | asks for an unlock | live | `UNLOCK_NOT_FOUND`, `ALREADY_UNLOCKED`, `UNLOCK_NOT_ALLOWED` |
+| `cln_buy_trophy` | `name` (trophy id), `index` (int), `cost`, `costGold` | buys a trophy box | live | `BAD_INPUT_NAME`, `TROPHY_CANT_BE_BOUGHT` |
+| `cln_exchange_warbonds` | `warbond`, `stage`, `type`, `name` or `amount` | buys from the warbond shop | live | `WARBOND_AWARD_INFO_NOT_FOUND_IN_CONFIG`, `WARBOND_NOT_ENOUGH_SHOP_LEVEL` |
+| `cln_reward_specific_battle_task` | `unlockName` (string) | claims a battle-task reward | live | `BAD_INPUT_NAME`; `UNLOCK_NAME_EXPECTED` with a wrong argument name |
+| `cln_buy_personal_offer` | `offer` (string) | buys a personal offer | live | `OFFER_NOT_FOUND:<offer>` |
+| `cln_inventory_exchange_items` | JSON body (section 4.6) | crafts or exchanges inventory items | live; the framing works | `INVENTORY_INVALID_OUTPUTITEMDEFID`, `INVENTORY_TRANSACTID_EXPECTED`, `INVENTORY_INVALID_MATERIAL`, `FEATURE_IS_NOT_PRESENT:<feature>` |
+| `cln_userstat_grant_rewards` | JSON `{unlock, stage}` body, `appid` header | claims a finished challenge reward | live; refuses every body | `INVALID_JSON_RECEIVED`; `REQUEST_GRANT_REWARDS_FAILED` with an empty body |
+
+Notes: [verified]
+
+* `cln_buy_resource`: the server applies its own price. A buy that sends
+  `costGold=0` for an item on sale is charged the full price. An item with
+  price `-1` gives `INVALID_GOODS_COST` whatever cost is sent. The balance is
+  checked before ownership.
+* `cln_inventory_exchange_items`: the body needs a `transactid`. A
+  `permission` value that the account does not have gives
+  `FEATURE_IS_NOT_PRESENT:<permission>`.
+* `cln_userstat_grant_rewards`: the correct body for this action is not known.
+
+Actions with arguments from the scripts only, not sent: [source]
+
+| Action | Body arguments | What it does |
+|---|---|---|
+| `cln_consume_inventory_item` | `itemId` (64-bit item uid), `quantity` | uses an inventory item, for example a coupon |
+| `cln_inventory_purchase_item` | `key`, `itemDefId`, `goldCost`, `wpCost`, `amount` | buys an inventory item |
+| `cln_multi_consume_inventory_item_json` | text blk body (`textBlk = true`) | uses many inventory items |
+| `cln_management_personal_unlocks` | `mode` (`accept` or `decline`), `unlockName` | accepts or declines a battle task |
+
+The client binary names many more write actions (vehicle buys, crew, repairs,
+research, saves, clan management). Their arguments are not described here.
+`cln_save_attachables` and `cln_save_decals` save the mounted list only.
+`cln_update` needs an economy-delta body whose layout is not known.
+
+### 4.8 Server-side rules for writes
+
+* The server re-prices each buy. It does not trust a cost that the client
+  sends. [verified]
+* The actor is the token's account. The server ignores `uidHint`. [verified]
+* A save to the account's own namespace (for example, mounted decorations)
+  writes the mounted list only. It cannot add a resource that the account does
+  not own. [source]
+* The server gates operator tasks by role. [inferred]
+
+---
+
+## 5. Error code list
+
+Read codes: see section 2.6.
+
+Write and economy codes:
+
+    INVALID_GOODS_COST · RESOURCE_ALREADY_EXIST · NOT_ENOUGH_GOLD ·
+    UNLOCK_NOT_FOUND · INVALID_UNLOCK_NAME · BAD_INPUT_NAME · OFFER_NOT_FOUND ·
+    WARBOND_AWARD_INFO_NOT_FOUND_IN_CONFIG · TROPHY_CANT_BE_BOUGHT ·
+    WARBOND_NOT_ENOUGH_SHOP_LEVEL · ALREADY_UNLOCKED · UNLOCK_NOT_ALLOWED ·
+    UNLOCK_NAME_EXPECTED
+
+Framing and transport codes:
+
+    INVALID_VERSION · INCORRECT_DATA_RECEIVED<N> · INVALID_JSON_RECEIVED ·
+    REQUEST_GRANT_REWARDS_FAILED · INVALID_REQUEST · CONTENT_SIGN_VALIDATION_FAILED
+
+Inventory codes:
+
+    INVENTORY_INVALID_OUTPUTITEMDEFID · INVENTORY_TRANSACTID_EXPECTED ·
+    INVENTORY_INVALID_MATERIAL · INVENTORY_INVALID_PARAMETERS ·
+    FEATURE_IS_NOT_PRESENT:<feature>
+
+Auth codes (JSON error body of a read): `TOKEN_EXPIRED` · `INVALID_TOKEN`.
+Login codes: see section 1.5.
+
+---
+
+## 6. Open questions
+
+* The two-step login (section 1.4) is from the source only. The meaning of
+  `hasWTR` is not known.
+* The URL of the session-token login, and whether a third-party client can use
+  the session `token` at all.
+* The `char` error code for an expired or bad token on `POST /char`.
+* The exact meaning of HTTP 403 and 503 from the `char` host, and the read
+  rate limits.
+* The leaderboard page cap (100 or 200 rows).
+* Whether `cln_clan_get` needs the platform headers, and whether a `clanTag`
+  header works.
+* The arguments of the reads in section 3.9.
+* The body of `cln_userstat_grant_rewards` and of `cln_update`.
