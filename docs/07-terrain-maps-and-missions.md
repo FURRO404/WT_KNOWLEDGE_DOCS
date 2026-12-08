@@ -558,6 +558,59 @@ map corners give the larger box that the air minimap covers.
   fails on this level. [verified, 2.61.0.44 install and 2.61.0.12 datamine,
   2026-11]
 
+### 4.2.1 The tank map and air map pictures
+
+The minimap pictures are DDSx textures in the DXP2 pack
+`content/base/res/locations_maps.dxp.bin`. They are not files in any vromfs.
+Only the pack header has a copy in `content/base/res/grp_hdr.vromfs.bin`, as
+`locations_maps.dxp.bincache.bin`. See
+[02-file-formats.md](02-file-formats.md) section 3.1. [verified, 2.61.0.44
+install, 2026-11]
+
+- The level BLK names the picture. `customLevelTankMap` names the tank map
+  and `customLevelMap` names the air map, for example `avg_maginot_tankmap*`.
+- When a level has no `customLevelTankMap`, the tank map is
+  `<level>_tankmap*`, for example `avg_mozdok_tankmap*`. The air map of an
+  air level is `<level>_map*`.
+- Each picture has a `_thumb` texture at 256x256.
+- In 2.61.0.44 the base pack has 86 tank maps. 60 are DXT1 and 26 are
+  DXT5. 84 are 1024x1024 with one mip and `hqPartLevels` 1.
+  `avg_falklands_tankmap` and `avg_ireland_tankmap` are 4096x4096 with two
+  mips.
+- The 2048x2048 tank maps are in the high quality pack
+  `content.hq/hq_tex/res/hq_tex_locations_maps.dxp.bin`, as
+  `<level>_tankmap$hq*`. The DDSx flags have the HQ part bit (0x80000). 84
+  have a body. The `$hq` entries for Falklands and Ireland are empty. The
+  pack header copy is `hq_tex_locations_maps.dxp.bincache.bin` in
+  `content.hq/hq_tex/res/grp_hdr.vromfs.bin`.
+- The installer package `pkg_main` holds `content.hq\hq_tex`. A client with
+  no `pkg_main` has no 2048 tank maps. The `warthunder.yup` manifest lists
+  both pack files with a SHA-1 hash.
+- All 170 tank map bodies in the two packs use Oodle compression (flag 0x60)
+  and start with `8c 0c`, the Oodle Leviathan block header.
+- The DXT data has no size prefix. A raw Oodle decoder with the output size
+  from the DDSx header (`memSz`) decodes it. The stream can have extra bytes
+  after the last block.
+- The base `avg_falklands_tankmap` and `avg_ireland_tankmap` have the DDSx
+  flag 0x40000, which stores the smallest mip first. The decoded stream
+  holds the 2048 mip, then the 4096 mip. The 2048 mip is equal to the
+  2048 PNG of the public WtMiniMapPictures set. [verified, 2.61.0.44
+  install, 2026-11]
+- A standard DXT1/DXT5 decode (565 colors expanded by bit copy, 2/3 and 1/3
+  mixes) of the `$hq` textures gives the same pixels as the public PNG set
+  for `avg_mozdok`, `avg_berlin` and `avg_maginot`.
+- The 2048x2048 PNG files of the public WtMiniMapPictures set are the `$hq`
+  textures, not an upscale of the 1024 textures. For `avg_mozdok` the root
+  mean square error against the decoded `$hq` texture is 0.59 of 255 for each
+  channel. Against the upscaled 1024 texture it is 4.62. The mean absolute
+  Laplacian of the green channel is 9.31 for the PNG, 9.07 for `$hq`, and
+  2.21 for the upscaled 1024 texture.
+- The `hvg_*` levels name their tank maps in the BLK, but those textures are
+  not in the base pack. The `hvg_*` levels belong to the optional infantry
+  content package of the installer.
+- The game links Oodle into its main binary. The install has no separate
+  Oodle library.
+
 ### 4.3 World to map transform
 
 The 8111 API (`map_obj.json`) and the replay give some positions as normalized

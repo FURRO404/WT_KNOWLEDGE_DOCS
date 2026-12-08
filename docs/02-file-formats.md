@@ -563,6 +563,55 @@ the (offset, size) of each texture body. It writes each texture as
 dxp_unpack.exe some.dxp.bin      # -> some.dxp.bin_u/ with .ddsx files
 ```
 
+A more exact header layout. Each block offset counts from byte 0x10 of the
+file. [verified, 2.61.0.44 install, 2026-11]
+
+```
+offset  size  field
+0x00    4     magic "DxP2"
+0x04    4     version (2)
+0x08    4     file count
+0x0c    4     header size, counted from 0x10 (the header ends at 0x10 + this)
+0x10    4     name offset table offset (+0x10), then u32 count
+0x20    4     DDSx header table offset (+0x10), then u32 count
+0x30    4     record table offset (+0x10), then u32 count
+0x48    ...   NUL-terminated names
+```
+
+- The name offset table holds one u64 for each file. The value plus 0x10 is
+  the file offset of the name.
+- The DDSx header table holds one 0x20-byte DDSx header for each file.
+- The record table holds one 0x18-byte record for each file. The u32 at +0x0c
+  is the absolute file offset of the texture body. The u32 at +0x10 is the
+  packed body size.
+- A texture name ends with `*`, then optional options, for example
+  `avg_mozdok_tankmap*?acq0-0-0`. A name with `$tq` or `$hq` is the low or the
+  high quality part of the texture with the same base name.
+- In `zzz-tq_pack.dxp.bin`, the `$tq` entries for the location maps have an
+  empty DDSx header and no body.
+
+The pack header is also in a vromfs. `content/base/res/grp_hdr.vromfs.bin`
+holds `<pack>.dxp.bincache.bin` for each `<pack>.dxp.bin` in that folder. The
+file is a byte copy of the pack header, from offset 0 to the header end. It
+holds no texture body. The `patch/` and `content.hq/` folders have their own
+`grp_hdr.vromfs.bin`. The same vromfs holds `respacks.blk`, the list of all
+packs with their MD5 hashes. [verified, 2.61.0.44 install, 2026-11]
+
+- The first bytes of a `.dxp.bin` are equal to its `.dxp.bincache.bin` copy,
+  for the full length of the copy. A reader can compare the two to find a
+  pack that does not agree with its header copy.
+- `respacks.blk` has the blocks `gameResPacks`, `ddsxTexPacks` and
+  `hash_md5`. `hash_md5` maps each pack file name, for example
+  `locations_maps.dxp.bin`, to the MD5 of the full pack file. The MD5 matches
+  `md5sum` of the file.
+- The 0x18-byte record holds no hash. Bytes +0x00 to +0x07 are zero, +0x08 is
+  `ff ff ff ff`, and +0x14 is zero. The DDSx header holds no hash. Its u32 at
+  +0x1c is the packed body size again.
+- `warthunder.yup` lists each pack file too, with `length`, `mtime` and a
+  20-byte `sha1`.
+
+[verified, 2.61.0.44 install, 2026-11]
+
 ### 3.2 DDSx textures (`*.ddsx`)
 
 A DDSx is a compressed DDS texture with a Dagor header. The reader is

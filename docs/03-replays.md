@@ -1110,6 +1110,17 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   camera stays fixed: about 8 m behind and 4 m above the vehicle, pitch
   -0.1 rad, steady to 1e-4 m. No message in the file was found that sets the
   playback camera pose. [verified in game with a debugger, game 2.61, 2026-11]
+- **Replay camera buttons.** The replay bar has camera buttons 1-6 and
+  R, F, C, A, H. The tooltips of 1-6 are: 1 "Default view" (F5), 2 "Switch
+  to player's view" (;), 3 "Operator view" (L.Ctrl + F4), 4 "Fly by view"
+  (L.Ctrl + F3), 5 "Wing view" (L.Ctrl + F2), 6 "Gun view" (L.Ctrl + F1).
+  On a followed ground vehicle, "Gun view" puts the camera at the gun: the
+  hull is out of the frame and only the barrel shows. "Player's view" stays
+  in third person with an aim circle. The tank keys V, Shift and the driver
+  view key did not change the replay camera. A synthetic L.Ctrl + F1
+  (xdotool) opened the help screen, so a click on button 6 is the safe way
+  to get the gun view. While the help screen is open, the replay is paused.
+  [verified in game, game 2.61, 2026-12]
 
 ### 2.4b Spawns, ECS messages and damage state
 
