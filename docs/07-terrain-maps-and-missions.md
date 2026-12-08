@@ -323,7 +323,23 @@ The extractor writes `<level>_instances.{json,bin}`:
 Counts: Rheinland 38254 instances / 488 pools. Sinai 27593 / 407.
 
 The decoded `(x, y, z)` are game-world metres. They share the frame of the
-terrain mesh and the replay entities. See section 4. The tree palette Y-rotation
+terrain mesh and the replay entities. See section 4.
+
+The basis applies to the model in the game's native frame: world = B * local +
+pos, with B the row-major 3x3 above and no axis change. The pool's collision
+resource `<pool>_collision` is in that frame, so its mesh placed this way lies
+on the visible building in the running game. Do not take the z flip of a
+DAE-exported model into this transform: a flip there turns every rotated
+building the wrong way. [verified in game, collision outlines on the test
+ground, 2026-12]
+
+A v3 collision resource (`0xACE50003`) has a u32 after the class id. Bit 30
+set means one zstd frame follows; clear means the payload is stored raw, and
+the low 30 bits are its length. Small models (crates, blocks) are raw. The
+resource is padded after the zstd frame, so a decoder must stop at the end of
+the first frame. Header floats 8 to 13 of the payload are the model box. A
+model made only of simple shapes (box nodes, no mesh) has only this box.
+[verified, 2026-12] The tree palette Y-rotation
 is not decoded yet, so trees use an identity basis.
 
 For pool geometry and textures see [`08-vehicles-and-models.md`](08-vehicles-and-models.md).
