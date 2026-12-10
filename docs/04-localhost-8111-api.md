@@ -259,6 +259,25 @@ current `map_generation`:
 
 The client re-requests the picture when `map_generation` changes.
 
+The picture is the level's own minimap texture from the game's texture pack,
+the tank map in a ground battle, sent as a 2048x2048 JPEG. So
+the picture identifies the loaded level. A 32x32 colour thumbnail of
+`/map.img`, compared with the same thumbnail of every level's tank and air
+minimap, gave these mean differences per channel (0 to 255):
+
+| session | best match | next other level |
+|---|---|---|
+| ground test drive | `firing_range` 1.19 | 9.44 |
+| ground battle | `avg_rheinland` 1.17 | 16.56 |
+
+The extent in `map_info.json` matches the level BLK corners exactly, also on a
+small map. The Rheinland battle returned `[3040,1591]..[4094,2645]`, which is
+its `tankMapCoord0/1` pair. The extent alone does not identify a level: 31
+levels share the tank extent `[0,0]..[4096,4096]`, and 84 levels share the air
+extent `[-32768,-32768]..[32768,32768]`.
+
+`/map.img` has no picture outside a battle, where `valid` is `false`.
+
 ## `GET /mission.json`
 
 `/mission.json` reports the mission objectives and the run status.
