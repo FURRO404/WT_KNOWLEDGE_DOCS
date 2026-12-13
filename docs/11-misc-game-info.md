@@ -404,3 +404,39 @@ generated name.
   2026-08-17) clause 4.3.5 forbids scraping or processing site text for any
   AI/LLM tool without written permission. Clause 4.3.2 forbids copying or
   publicly displaying site material.
+
+## Research tree economy
+
+[verified 2026-12, datamine 2.62.0.35: `char.vromfs.bin/config/wpcost.blk`,
+`shop.blk`, `rank.blk`, `gui.vromfs.bin/scripts/unit/unitinfotexts.nut`]
+
+- Per unit in `wpcost.blk`: `reqExp` = research points to research it,
+  `value` = Silver Lions purchase price, `trainCost` = basic crew training SL
+  (separate from the price), `expMul` = the unit's RP earn multiplier, `rank`.
+  Reserve units have no `reqExp` and `value` 0. Premium units have `costGold`.
+- `shop.blk` `country_<x>.aviation.range` is a list of tree columns. A key
+  that is not a unit id is a folder (it has an `image` and holds units). In a
+  folder each unit's `wpcost.blk` `reqAir` is the unit before it, so folder
+  units are researched in order. The second unit of a folder is often cheaper.
+  A unit with `reqAir ""` in `shop.blk` starts a new line at its rank.
+- Non-researchable shop entries carry flags: `gift`, `event`,
+  `marketplaceItemdefId`, `showOnlyWhenBought`,
+  `showOnlyWhenAvailableForPurchase`, or `isClanVehicle` (squadron; `wpcost`
+  `researchType "clanVehicle"`). In the aircraft tree they sit in the last
+  columns.
+- Rank unlock: `rank.blk` `needBuyToOpenNextInEra.country_<x>` has
+  `needBuyToOpenNextInEra<Type><rank>` (Type = Aircraft, Tank, Boat, ...). To
+  open rank N+1 you need that many units of exactly rank N, same nation and
+  unit type, that you **own** (`isUnitBought`; researched but not bought does not
+  count; owned premiums and reserves do count). Aircraft values (France,
+  2.62): ranks I–IV 6, V–VII 5, VIII 3. The shop shows it as a `bought/need`
+  counter on the rank bar.
+- `rank.blk` `expPenaltyPercentForHigherRank<d>`: 0, 0, 60, 70, 80, 80 ...
+  for a rank gap d = 0, 1, 2, 3, 4+ between the researched unit and a
+  higher-rank target. `expPenaltyPercentForLowerRank<d>`: 0, 10, 70, 90, 95 ...
+  The key names give the direction; the exact use was not traced in code.
+- `expMul` grows with rank (French aircraft: about 1.0 at rank I, 2.4 at VII,
+  2.7 at IX), while `reqExp` grows about 140x (2,900 to 400,000).
+- The battle result screen credits the same RP to "Vehicle research" and to
+  "Modifications research", so modification research does not take RP away
+  from the vehicle.

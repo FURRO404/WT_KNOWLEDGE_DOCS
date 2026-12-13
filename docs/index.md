@@ -18,7 +18,7 @@ combat, and how the world and the units are built.
 | 08 | [Vehicles and models](08-vehicles-and-models.md) | Vehicles, models, camos, X-ray, damage model, flight model data |
 | 09 | [Tooling and repos](09-tooling-and-repos.md) | The repositories and tools |
 | 10 | [Game modes: TSS, SRE](10-sre-tss-info.md) | Game modes and their APIs: the tournament site (TSS), Squadron Realistic (SRE) ratings and season timing |
-| 11 | [Misc game information](11-misc-game-info.md) | Native Linux client windows, focus, audio, launcher flags, Steam detection; the in-game chat (IRC menu chat, battle chat, commands, name privacy) |
+| 11 | [Misc game information](11-misc-game-info.md) | Native Linux client windows, focus, audio, launcher flags, Steam detection; the in-game chat (IRC menu chat, battle chat, commands, name privacy); research tree economy (wpcost, rank unlock rule, RP penalties) |
 
 ## How the pieces fit
 
