@@ -440,3 +440,19 @@ generated name.
 - The battle result screen credits the same RP to "Vehicle research" and to
   "Modifications research", so modification research does not take RP away
   from the vehicle.
+- RP reward formula (`gui.vromfs.bin/scripts/airinfo.nut`, the vehicle card):
+  `RP = base × expMul × (1 + premAcc + talisman + booster)`. The bonuses add.
+  `premAcc = rank.blk xpMultiplier − 1` (2.0, so +100%); `talisman =
+  rank.blk goldPlaneExpMul − 1` (2.0, +100%), always on for premium and other
+  special vehicles; `booster` = active RP booster percent. SL uses
+  `warpoints.blk wpMultiplier` (1.5) for premium account. [verified 2.61/2.62]
+- The battle result also shows the air skill bonus next to these bonuses
+  (`rank.blk ExpSkillBonus`): Realistic 2 / 3 / 4 kills = +35 / +75 / +100%,
+  Arcade 3 / 6 / 10 kills = +15 / +40 / +100%. Its base was not traced.
+- Researching the vehicle right after the one you play (its `reqAir`):
+  `expBonusPercentForChildForMode<d>`, mode 0 Arcade +30%, 1 Realistic +10%,
+  2 Simulator +10%. The card shows it as "research efficiency 110%".
+- Some trees start with a vehicle that has no `reqExp`, a nonzero `value` and
+  no `costGold`: it is bought for SL without research (for example Israel
+  aircraft rank IV `s_199`). It counts for the rank unlock counter. Israel
+  aircraft needs 0 units for ranks I–III (the tree starts at rank IV).

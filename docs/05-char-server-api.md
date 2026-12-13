@@ -607,6 +607,16 @@ has one, and it needs no token: [verified]
 * The answer is in uid order. Sort by nick length to put the exact match first.
 * An empty `nick` gives HTTP 500.
 
+Status 2026-12-13: this gateway path now answers HTTP 404 (`Cannot GET /call/`,
+nginx + Express) for the same query. No CORS header is sent. [verified]
+
+Public pages, for a client-side web tool: the official profile page
+`warthunder.com/<lang>/community/userinfo/?nick=<nick>` answers 403 with
+`cf-mitigated: challenge` (Cloudflare) and `cross-origin-resource-policy:
+same-origin`, and `robots.txt` disallows `*/userinfo/*`. So a page on another
+site cannot read a player's profile. No public source shows research progress
+(RP put into a vehicle); only the game client has it. [verified 2026-12-13]
+
 ### 3.12 Cosmetics: names and sources
 
 How to name the items of `ano_get_bin` (section 3.2). All from the game files:
