@@ -372,9 +372,17 @@ a unit under research, units researched but not bought, the current research
 target, free RP, premium account time, boosters and talismans. The `hangar`
 block of `ano_get_bin` holds per-unit state (`eliteStatus`, `tierNumber`,
 `modificationComplete`, `battlesCount`, `investMode`) only for some units, not
-the whole tree. `userstat.<mode>.total.<unit>.online_exp_total` is the
-lifetime RP earned with a unit, so with `flyouts` it gives an average RP per
-sortie (the bonuses active at the time are included). [verified 2026-12]
+the whole tree. `userstat.<mode>.total.<unit>.online_exp_total` is the battle
+score, not RP: on one profile its sum over the aircraft in `historical` was
+97% of `leaderboard.air_realistic.value_total.score`. `flyouts` counts spawns.
+`was_in_session` counts battles that had the unit in the line-up, so it can be
+higher than `flyouts`. `historical` also holds aircraft sorties flown in
+ground Realistic battles (the aircraft `flyouts` sum was well above the air
+leaderboard `flyouts`; inferred). `wp_total` is the SL earned with the unit.
+Play time exists only per class and difficulty
+(`summary.pvp_played.<difficulty>.<class>.timePlayed`, seconds), not per unit.
+The leaderboard gives the real battle count (`each_player_session`) and
+`averageScore` per queue. [verified 2026-12]
 
 Errors: `DECLINE_TO_CREATE_NEW_PROFILE` (a uid with no profile),
 `OBSOLETE_USER_PROFILE` (an old account with no migrated profile),
