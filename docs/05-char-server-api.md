@@ -352,7 +352,8 @@ Response: a FAT block of about 29 KB. Top-level fields:
 | `penaltyStatus` | string | `CLEAN`, `DEVOICE` (chat ban) or `BAN` |
 | `era.<country>` | block | highest rank per class (`Aircraft`, `Tank`, `Ship`, `Helicopter`, `Boat`, `Human`). `-1` where the tree is not open. |
 | `unitsPerCountry.<country>` | block | `numUnits`, `numEliteUnits` |
-| `aircrafts`, `slots` | block | per-country counts |
+| `aircrafts.<country>` | block | despite the name, every owned unit of that nation, all unit types, premiums included, as `<unit id>: 0, 1 or 2`. The key count equals `unitsPerCountry.<country>.numUnits`; the number of 2s equals `numEliteUnits` (2 = elite; 0 and 1 not decoded). [verified 2026-12] |
+| `slots.<country>` | block | units in the crew slots, `<unit id>: <n>` |
 | `summary.<bucket>.<difficulty>` | block | totals per game type. Buckets: `pvp_played`, `skirmish_played`, `single_played`, `campaign_played`, `dynamic_played`, `builder_played`, `other_played`. Difficulties: `arcade`, `realistic`, `hardcore`. Each holds `missionsComplete`, `victories`, and per vehicle class (`fighter`, `tank`, `SPAA`, `ship`, ...) `timePlayed` (s), `air_kills`, `ground_kills`, `naval_kills`, `respawns`, plus `*_ai` and `*_bot` kill counts. |
 | `userstat.<mode>.total.<unit>` | block | per-vehicle lifetime counters: `flyouts`, `deaths`, `victories`, `defeats`, `air_kills`, `ground_kills`, `naval_kills`, `wp_total`, `online_exp_total`, `was_in_session`. A zero is left out. Modes seen: `none`, `arcade`, `historical`. |
 | `leaderboard.<queue>` | block | per-queue standings, for example `air_realistic`, `tank_arcade`, plus `arcade`, `historical`, `simulation`. `value_total.<metric>` is all time, `value_inhistory.<metric>` is the last month. Each metric has the value and `idx`, the global position, zero-based (`-1` = no standing). Random Battles only. |
@@ -365,6 +366,15 @@ Awards: one account held 750 `unlocks` entries:
 
 The profile holds no skins or decals. Unlock ids such as `ch_skins` or
 `decal_applied` record an action, not an item. [verified]
+
+Not in this profile, nor in `ano_get_bin` (section 3.2): RP already put into
+a unit under research, units researched but not bought, the current research
+target, free RP, premium account time, boosters and talismans. The `hangar`
+block of `ano_get_bin` holds per-unit state (`eliteStatus`, `tierNumber`,
+`modificationComplete`, `battlesCount`, `investMode`) only for some units, not
+the whole tree. `userstat.<mode>.total.<unit>.online_exp_total` is the
+lifetime RP earned with a unit, so with `flyouts` it gives an average RP per
+sortie (the bonuses active at the time are included). [verified 2026-12]
 
 Errors: `DECLINE_TO_CREATE_NEW_PROFILE` (a uid with no profile),
 `OBSOLETE_USER_PROFILE` (an old account with no migrated profile),
