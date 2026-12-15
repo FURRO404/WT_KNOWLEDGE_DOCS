@@ -783,6 +783,14 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   field. No uncompressed state occurred in 1,014,619 0xF074 packets of 68
   server replays. [verified for the compressed state, 2026-10; the
   uncompressed layout is from the decompiled reader and was not seen]
+- The weapon-state list (after the aim point, when its flag bit is set) has
+  one record per weapon of the record's weapon count: a bit, and if it is
+  set a `uint8`, two `float`s, a `uint8` count and that many `uint16` values
+  (rounds left per ammunition type in the decompiled reader). So a record is
+  1 bit, or 81 + 16 × count bits, not byte aligned. Ships have many weapons,
+  so these records make up much of a naval sync. [verified, 2026-12: a reader
+  that skips whole records by these sizes gave the same output as the
+  field-by-field reader on 115 server replays of `0x00018C2D`]
 - The state holds a spawn byte, heading, pitch and roll (`int16`), the
   position, the velocity (`int16`, ×100/32767 m/s), the angular velocity
   (`int8`, ×π/127 rad/s), the two track speeds (`int8`, 0.1266 m/s per unit),
