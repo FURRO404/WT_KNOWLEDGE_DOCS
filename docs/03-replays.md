@@ -317,6 +317,21 @@ decompiled client reader]
 - The weapon count is zigzag: a reader that takes it as a plain varint reads
   twice the count and fails.
 
+**Sync layout change in game 2.63.** [verified, 2026-12, on 78 server replays
+of version `0x00018C37`; the first version with the change is not known, it is
+after `0x00018C2D` and probably not later than `0x00018C33`]
+- Aircraft record: a bit follows the 7 aligned bytes, before the engine count.
+  When it is set, a `uint16` follows. The bit was never set in this data.
+- Target-designation record: one more bit at the end. When it is set, a varint
+  follows. The ground sync 0xF074 uses the same record, so it changes too. The
+  bit was clear in all 9,578 records, and no aircraft record had a target. The
+  varint is from a reference parser and was not seen.
+- With this layout, all 115,264 type 2 packets read with no error, and all
+  10,859,797 ground states end in their last byte. With the 2.61 layout,
+  107,708 of the type 2 packets fail and 1,511 ground states do not fit.
+- A reader must check each count before it allocates memory. With the wrong
+  layout, the weapon count can be a random 32-bit number.
+
 **Aircraft attitude from the orientation samples.** Replay tracks give an
 aircraft's yaw, pitch and roll in radians for each position sample. In world
 axes (`x` east, `y` up, `z` north):
