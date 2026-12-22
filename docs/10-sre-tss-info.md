@@ -537,6 +537,15 @@ tournaments and random battles, with the server region and a status of
   squadron, taken from its other battles, was right for 76% of the battles
   (squadrons with 3 or more battles). The source of the cluster is not known.
   [observed]
+* The service fills the cluster for random battles too. One page of 100 random
+  battles (2026-12-22) gave NA 38, CIS 28, EU 26 and SA 8. A page of 100
+  tournament battles was all EU. [observed]
+* The replay site does not hold the cluster. The list items and the full
+  records (`GET /<lang>/api/replay/<id>`) of 198 squadron battles have no field
+  that differs by cluster (`version`, `statisticGroup`, `policy`,
+  `gameVersion`, `visible`, `partsCount` and the other fields). The upper 32 bits
+  of the session id (11 values in 65,000 battles) do not separate the clusters
+  either. [observed, 2026-12-22]
 * In 2,500 squadron battles (53 hours), the cluster was EU 47%, CIS 39% and NA
   14%. A battle of a squadron was on the same cluster as its previous battle in
   74% of the cases (4,756 pairs). [observed, 2026-12]
