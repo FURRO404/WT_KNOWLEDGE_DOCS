@@ -383,6 +383,61 @@ The client gets presence through its contact list
 default. The client finds their online state from the users of the squadron
 chat room, which gives no battle id. [datamine]
 
+### 8.1 Who receives presence [verified, client logs 2026-12]
+
+* Only approved contacts. A pending friend request does not give presence.
+  The client sends `mpresence.notify_friend_added` and
+  `mpresence.reload_contact_list` right after the contact action, but no
+  `mpresence.notify_presence_update` for the target arrives while the request
+  is pending. The first presence for
+  the target came 0.1 s after the approval (`mpresence.on_added_to_contact_list`
+  and a mail with the same subject), 262 s after the request. A rejected
+  request gives no presence for the requestor either; the reject also sends a
+  reload and `mpresence.notify_friend_added`.
+
+### 8.2 Contact groups and actions [datamine; logs]
+
+* The contacts server keeps the groups `approved`, `myRequests`,
+  `requestsToMe`, `myBlacklist` and `meInBlacklist` inside the app group
+  `warthunder`. The client maps `approved` and `myRequests` to the friend list
+  and `myBlacklist` to the block list. `requestsToMe` and `meInBlacklist` are
+  used only for invites and for the blocked-me flag. The `GetContacts`
+  JSON-RPC asks for `groups = ["warthunder"]` and
+  `satus = ["requestsToMe","meInBlacklist"]` (the typo `satus` is in the
+  script).
+* The client sends `cln_request_for_contact`, `cln_cancel_request_for_contact`,
+  `cln_approve_request_for_contact`, `cln_reject_request_for_contact` and
+  `cln_break_approval_contact` with `apprUid` or `requestorUid` and
+  `groupName`; it blocks with `cln_blacklist_request_for_contact`
+  (`requestorUid`) and unblocks with `cln_remove_from_blacklist_for_contact`.
+  Blocking is one-sided: no approval is needed. The success handler of the
+  block action sends the same `mpresence.notify_friend_added` to matching as a
+  friend add.
+* `cln_set_allowed_to_be_added_to_contacts {ata: bool}` and
+  `cln_get_allowed_to_be_added_to_contacts` back the option "Allow add yourself
+  in friendlist" (default true).
+
+### 8.3 Presence calls known to the client binary [binary fact, 2026-12]
+
+The 2.63 client binary lists two presence calls that no script uses. The
+native matching layer converts 64-bit id fields of a message per message name.
+For `mpresence.get_friend_presences` it converts `presences.roomId` and
+`presences.in_game_ex.roomId`; for `mpresence.get_friends_presences` it
+converts `presences.*.presences.roomId` and
+`presences.*.presences.in_game_ex.roomId`. The same table holds
+`mpresence.set_presence`, `mpresence.reload_contact_list` and
+`mpresence.notify_presence_update`. Both names are absent from the scripts and
+from 70 client logs, and the earlier sweep of guessed calls did not try them.
+Their parameters, and whether the server limits the answer to approved
+contacts, are not tested.
+
+Test [observed, 2026-12-21, an account with no contacts]:
+
+* `mpresence.get_friends_presences` takes no parameter. It ignores any body
+  (wrong types and unknown keys give no error) and answers
+  `{"presences": []}`. It is the presence list of the contacts of the account.
+* Unknown call names give the error `-2147483647`.
+
 
 ## 11. Game modes [verified, 2026-12]
 
@@ -413,10 +468,14 @@ Results of a search for a feed of live or just finished queue battles.
 
 * A sweep of about 290 matching calls found no call for the id, map or
   scoreboard of a queue battle. Unknown services get no reply. About 165 guessed
-  method names do not exist (error codes in section 3).
+  method names do not exist (error codes in section 3). Two more presence
+  method names from the client binary (`mpresence.get_friend_presences` and
+  `mpresence.get_friends_presences`, section 8.3) were not in this sweep and
+  are not tested.
 * The client has no spectator, replay-stream or live-battle service. The
   presence key `replay_streaming_id` is set by the client code itself. It holds
-  the room id from the battle join to the battle end. Contacts receive it.
+  the room id from the battle join to the battle end. Approved contacts receive
+  it (section 8.1).
 * Other hosts that the client uses: the `char` server and its proxies (userstat,
   inventory, contacts, user content), a nick resolver
   (`mproxy.nick_server_request`), a statsd sink (client telemetry), a log upload

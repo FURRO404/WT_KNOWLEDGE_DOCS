@@ -20,7 +20,7 @@ Read it as a website: https://furro404.github.io/WT_KNOWLEDGE_DOCS/
 | 08 | [docs/08-vehicles-and-models.md](docs/08-vehicles-and-models.md) | Vehicles, models, camos, X-ray, damage model |
 | 09 | [docs/09-tooling-and-repos.md](docs/09-tooling-and-repos.md) | The repositories and tools |
 | 10 | [docs/10-sre-tss-info.md](docs/10-sre-tss-info.md) | Game modes and their APIs: the tournament site (TSS), Squadron Realistic (SRE) ratings and season timing |
-| 11 | [docs/11-misc-game-info.md](docs/11-misc-game-info.md) | Native Linux client windows, focus, audio, launcher flags, Steam detection; the in-game chat (IRC menu chat, battle chat, commands, name privacy) |
+| 11 | [docs/11-misc-game-info.md](docs/11-misc-game-info.md) | Native Linux client windows, focus, audio, launcher flags, Steam detection; the in-game chat (IRC menu chat, battle chat, commands, name privacy); user sights folder and sight settings |
 | 12 | [docs/12-matching-server.md](docs/12-matching-server.md) | The matching server websocket API: login, error codes, call limits, rooms, room id and session id, presence, game modes |
 
 ## How the pieces fit

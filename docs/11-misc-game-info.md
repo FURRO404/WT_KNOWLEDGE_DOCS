@@ -129,6 +129,79 @@ This chapter holds notes about the game that fit no other chapter:
   `WAYLAND_DISPLAY` from the environment of the client, so a `wl-paste` bridge
   that starts inside gamescope must get the host display name another way.
 
+## User sights folder
+
+- Custom tank sights are now stored per account, not in the game folder. The
+  path is `<config dir>/Saves/<account id>/production/UserSights`. On native
+  Linux the config dir is `~/.config/WarThunder`.
+- The client moves an old `<game dir>/UserSights` folder after login. It logs
+  `Migrating user sights from <game dir>/UserSights to <config dir>/Saves/<account id>/production/UserSights`.
+  The old folder is gone afterwards. [verified in the log of a client built
+  2026-12-18, native Linux]
+- A sight for all tanks works as a bare `.blk` file directly in
+  `UserSights/all_tanks/`. A sight in one account's folder does not show for
+  another account, so each account needs its own copy. [verified, 2026-12]
+- The client also has a `UserSights/tank_sight_presets/` folder, for saved
+  sight presets.
+- The client scans the folder at start and after the first login of a session.
+  A switch to another account in the same session did not start a new scan, so
+  restart the client after you add files. The log line is
+  `end of updateUserSights, loaded <n> sights and <m> presets`. The two new
+  `all_tanks` sights raised the *presets* number (67 to 69) and the sights
+  number stayed 0, so `loaded 0 sights` does not mean that the load failed.
+- Players report that Alt+F9 reloads custom sights in a test drive or battle.
+  [community reports, not tested]
+
+### Which tanks use a sight
+
+- The choice is stored per account in `Saves/<account id>/production/global.blk`,
+  in `content{ settings{ customSettings{ tankSightSettings{ ... } } } }`.
+- Each child block is one saved setup. A name like `country_usa_1` covers all
+  tanks of that nation and rank. A unit name like `us_m1a1_hc_usmc` covers one
+  tank. No block that covers all nations or all ranks was seen, and the settings
+  menu has no such choice.
+- `crosshair:t` holds the sight name, which is the `.blk` file name without the
+  extension for a user sight. The block also holds colors and the rangefinder,
+  turret, gun-ready and bullet-type indicators.
+- The settings belong to the setup (rank or tank), not to the sight. The menu sets
+  the sight name as one option among the others, so a switch to another sight
+  keeps the colors and indicators. A saved preset replaces all of them.
+  [datamine, `scripts/options/handlers/tanksightsettings.nut`]
+- A tank with its own non-default sight does not take the nation and rank setup.
+  The menu shows a message that lists these tanks. So a change to the rank alone
+  does not reach them: edit the setup with the unit name too. A tank with its own
+  setup also uses its own colors. After both were written, the sight was active at
+  the next game start, with no step in the menu. [verified, 2026-12]
+- `global.blk` is also synced with the server. The client compares a `version`
+  number and a content hash after login. If the file was edited while the game
+  was closed and the `version` is unchanged, the client keeps the local file,
+  raises the version and uploads it. It logs `force save local settings because
+  of GBT_GENERAL_SETTINGS (same version <n>, different hashes ...)`.
+  [verified, 2026-12]
+- The indicator positions (`position:p2`) are the top left corner of a box, in
+  1920x1080 units. Box sizes: rangefinder 90x40 (text centered), turret 40x70,
+  gun ready 80x50, bullet type 120x40 (text centered). A loaded gun shows a green
+  dot and a reload shows a countdown. A gun that cannot fire shows a red dot.
+  [datamine, `reactivegui/tanksight.nut` and `tanksight.das`]
+
+### Sights on WT Live
+
+`live.warthunder.com` shares user sights. Its JSON API needs no login for
+reading, and it allows requests from any web page (CORS `*`; the CDN echoes the
+origin). Checked in December 2026. Both calls are form-encoded `POST` requests.
+
+| Path | Values | Answer |
+|---|---|---|
+| `/api/posts/get/` | `lang_group` (the number in the post link), `language` | One post |
+| `/api/feed/get_regular/` | `content=sight`, `sort` (`created`, `rating`, `downloads`), `period` in days or empty for all time, `page` from 0, `searchString`, `user`, `subtype=all`, `featured=0` | `data.list`, 25 posts a page |
+
+- `searchString` finds hashtags only, so each word needs a `#`.
+- A post has `file{name, link, size}`. The `link` (`/dl/<hash>/`) redirects to
+  `cdn-live.warthunder.com`.
+- All 133 sampled sight posts were ZIP files. The `.blk` files are at the top, in
+  a folder of any name, or under `UserSights/all_tanks/`. Pictures and text files
+  can be beside them. One post often holds several sizes of one sight.
+
 ## In-game chat
 
 The game has two chat systems. They use different transports.
