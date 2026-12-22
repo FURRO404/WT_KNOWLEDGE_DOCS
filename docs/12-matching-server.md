@@ -358,9 +358,26 @@ Checked on 295 battle joins in client logs (clog), builds to 2.63.0.21.
 - The `cluster` in `match.notify_queue_join` is the cluster of one queue, not
   of the battle. A player can be in queues of several clusters. The last one
   in the log was correct for only 128 of 211 joins. [verified, 2026-12]
-- The hosts answer a 32-byte UDP echo on port 3843. The reply holds only the
-  request number, a time, a check value and the server delay. It tells
-  nothing about battles. [datamine]
+- The hosts answer a 32-byte UDP echo on port 3843 (`onlineinfo/optimalclusters.nut`).
+  The request is four big-endian int64 fields: request number, the client time
+  in ms, a check value, and a delay of 0. The check value has the low `s` bits
+  set, with `s = 31 - (popcount(number) + popcount(time) + popcount(delay)) % 31`.
+  The client sends nothing else to the hosts outside a battle.
+- The reply copies the number and the client time, gives the check value with
+  its bytes in reverse order, and gives a delay of 0. It holds no server time,
+  load, session or cluster data, so it gives only the round-trip time.
+  [verified, 8 probes to hosts of all clusters, 2026-12-22]
+- The client probes the hosts every 2 hours (10 min after a failure), takes
+  the median round-trip time for each cluster, and marks the clusters at
+  100 ms or less as optimal. If no cluster is at 100 ms or less, it marks the
+  clusters within 25 ms of the best one. [datamine]
+- The battle server is on a UDP port from 20010 to 20120, one port for each
+  battle process. Some battle IPs were not in the host list.
+  [verified, 278 joins in client logs]
+- The upper 32 bits of a session id change over time (for example 39c496a8,
+  555f8da1, 0928cb88, 1cb092cf), and each value occurs on all clusters. The
+  session id does not hold the cluster. [verified, 278 joins and 65,000
+  squadron battles]
 - No call that lists all queue battles was seen in the logs (sections 5 and
   6.3). [verified, 2026-12]
 
