@@ -517,6 +517,10 @@ tournaments and random battles, with the server region and a status of
   median 45 s, 90th percentile 74 s, maximum 144 s. The two stored records of
   174 s and 188 s that were seen first were rare cases and are not typical.
   [observed]
+* The delay changed on 2026-12-17. Before 05:00 UTC that day the median was
+  16 to 17 s, and battles longer than about 640 s already had a median of
+  45 s. From 14:00 UTC that day all battles had a median of 42 to 45 s.
+  [observed, all squadron records 2026-11-13 to 12-22]
 * The service has a search call, `POST /v1/replays/sort`, with a bearer key. The
   body takes `sortField` (`sqb`, `tss`, `random`), `count` (100 at most),
   `fromTs`, `toTs`, `clanTag`, `playerName`, `playerId`, `missionName`,
