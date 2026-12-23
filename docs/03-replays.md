@@ -2296,8 +2296,8 @@ The game splits a server-recorded match into several `.wrpl` part files.
   `damageZone`, `score`, `awardDamage`, `missileEvades`, `isBot` and
   `autoSquad`. The root has `status` and `timePlayed`. A `matchingInfo`
   block has one child for each uid with the player's `mrank` and
-  `crafts_info`. The stats were equal to the final scoreboard for 128 of 128
-  players in 8 squadron battles. [verified, 2026-12]
+  `crafts_info`. The stats were equal to the final scoreboard for 96 of 96
+  players in 6 squadron battles. [verified, 2026-12]
 - The part order is in the packets. [verified, 2026-10, 792 parts of 68
   matches]
   - Each even part ends with an empty type 1 packet, then a type 5 packet.
