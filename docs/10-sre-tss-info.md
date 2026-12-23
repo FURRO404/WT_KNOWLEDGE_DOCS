@@ -390,6 +390,17 @@ that shows only after login. Its API paths (from the page code):
   for a part that exists. A GET gives 302, and a GET with a `Range` header
   gives 206. The last part of a replay is the one before the first 404.
   [verified, 2026-10]
+- The CDN host `wt-replays-cdnnow.cdn.gaijin.net` serves the parts and
+  `meta.json` directly, with no redirect. A request to it saves the round
+  trip of the 302. [verified, 2026-12]
+- The `ETag` of a part is the MD5 of the file. [verified, 2026-12]
+- A request with one `Range` gives 206 with `Content-Range`. A request with
+  more than one range is not supported. [verified, 2026-12]
+- The results of a finished battle can be read without the full last part:
+  a range read of bytes 684 to 687 gives the `uint32` offset of the results
+  BLK, and a second range read from that offset to the end gives the BLK
+  (7.6 KB for a 16-player squadron battle). The block holds each player's
+  stats and the `matchingInfo` (see `03-replays.md` 2.6). [verified, 2026-12]
 - The CDN does not keep replays for a long time. On 2026-10-12, all parts of
   sessions from tournaments of 2026-09-24 to 2026-09-28 gave 404, also with the
   padded ID. The example above, which downloaded earlier in 2026-10, also gave
@@ -463,6 +474,8 @@ id:
   (`team_1` and `team_2`, each with `userId` and `name`). It has no cluster
   field and no scoreboard. `GET /<lang>/api/replay/<sessionId>` gives the
   replay record and its parts list. [verified]
+* `partsCount` is the number of the last part file, not the number of files:
+  a finished battle has the parts `0000` to `partsCount`. [verified, 2026-12]
 * Lag of the list (16 new squadron battles, poll step 3 s): a battle showed in
   the list 15 to 70 s after its `endTime` (median 29 s). All listed items were
   completed. [observed 2026-12-20] The list gives the session id of any

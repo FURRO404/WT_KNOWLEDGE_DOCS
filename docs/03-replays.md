@@ -2285,6 +2285,19 @@ The game splits a server-recorded match into several `.wrpl` part files.
 - The last part carries the results BLK. Part 1 also carries one, with the
   same layout but without the `status` and `success` keys. This was true in
   all 68 matches. Use the block of the last part. [verified, 2026-10]
+- The even parts from part 2 up hold no spawns: the ECS creations of the
+  player units are only in part 0 and the odd parts. Reading only those
+  parts gave the same spawns as all parts in 151 of 151 squadron battles.
+  [verified, 2026-12]
+- The results BLK of the last part holds a `player` block for each player:
+  `name`, `clanTag`, `userId` (text), `team`, `squadId`, `kills`,
+  `groundKills`, `navalKills`, `humanKills`, `teamKills`, `aiKills`,
+  `aiGroundKills`, `aiNavalKills`, `assists`, `deaths`, `captureZone`,
+  `damageZone`, `score`, `awardDamage`, `missileEvades`, `isBot` and
+  `autoSquad`. The root has `status` and `timePlayed`. A `matchingInfo`
+  block has one child for each uid with the player's `mrank` and
+  `crafts_info`. The stats were equal to the final scoreboard for 128 of 128
+  players in 8 squadron battles. [verified, 2026-12]
 - The part order is in the packets. [verified, 2026-10, 792 parts of 68
   matches]
   - Each even part ends with an empty type 1 packet, then a type 5 packet.

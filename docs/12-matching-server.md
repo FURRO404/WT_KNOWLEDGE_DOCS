@@ -187,6 +187,16 @@ and `members` (`memberId`, `userId`, `name`, `public`, `private`). A member's
 `public.playerInfo` holds the server's record: `name`, `clanTag`, `clanId`,
 `country`, `rank`, `mrank`, `squad`, `team` and `crafts_info`.
 
+- `crafts_info` (also in a replay's `meta.json` and results BLK) lists the
+  lineup as `array0`, `array1`, ..., each with `name` and `mrank`, sorted by
+  `mrank` from high to low. [verified, 2026-12]
+- In a battle record the player's own `mrank` is the `mrank` of the vehicle
+  that the player spawned in last. It is absent before the first spawn. The
+  lineup vehicles with that `mrank` contain the vehicle used in 1,338 of
+  1,339 cases. The one miss was an aircraft in a ground battle whose player
+  `mrank` came from the other battle rating table (the tank one), not the
+  value in `crafts_info`. [verified, 2026-12]
+
 - Room bans: `private.blacklist` is a list of user ids. The owner changes it
   with `mrooms.set_attributes`.
 
