@@ -44,6 +44,9 @@ parser update). In `0x00018C2D` a ground vehicle sync has one extra bit after
 the drive bytes, and the ECS has a new component `active_protection_system`.
 A parser built for `0x00018C1C` cannot read `0x00018C2D` replays. [observed,
 2026-11, from the upstream parser change; not re-checked on new replays]
+Server replay parts from 2026-12 have `magic` `0x00018C37`. Their ECS entity
+creations (`0x24`/`0x25`) read with the same layout as `0x00018C2D`.
+[verified, 2026-12, 3 server battles]
 
 ### 1.2 The fixed header (1234 bytes)
 
