@@ -1170,7 +1170,7 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   |---|---|---|
   | `uid` | `int` | Unit id (low 11 bits). The kill record and the flight stream use it. |
   | `unit__className` | string | Vehicle: `spitfire_f24`, `tankModels/fr_amx_m4`, `ships/jp_destroyer_yugumo`, `structures/ussr_122mm_m30`, or `dummy_plane`. |
-  | `unit__playerId` | `int` | Player slot index. `-1` for a unit with no player. |
+  | `unit__playerId` | `int` | Player slot index: the order of the `player` blocks in the results BLK (13 of 15 in a battle with bots; a sort of the uids as text matches only when the battle has no bots). `-1` for a unit with no player. |
   | `unit__missionName` | string | Mission slot, for example `t1_player05_0`. A support unit adds a suffix, for example `t1_player05_0_support_0005cc01`. |
   | `team` | `int` | Team. |
   | `unitType` | `int` | 0 aircraft, 3 tank, 5 ship, 8 fortification. |
@@ -2289,6 +2289,21 @@ The game splits a server-recorded match into several `.wrpl` part files.
   player units are only in part 0 and the odd parts. Reading only those
   parts gave the same spawns as all parts in 151 of 151 squadron battles.
   [verified, 2026-12]
+- An even part from part 2 up is a snapshot: a nearly incompressible outer
+  stream with a type 8 packet, then MPI packets with inner zstd blobs (mission
+  objects, and the player table with a mission block that holds a `spawns`
+  count for each uid), then the type 1 and type 5 packets. It holds no player
+  unit names. [verified, 2026-12, 541 even parts of 151 squadron battles]
+- The zstd stream of a part decodes from a prefix, in 128 KB blocks. Part 0
+  plus a `Range` prefix of part 1 gives the early spawns. The spawns decoded
+  from such prefixes were the same as from the full files in 229 of 229
+  squadron battles. [verified, 2026-12]
+- Spawns in squadron battles (229 battles, 3,659 players): 3,620 players used
+  one vehicle, 38 used two and 1 used three. The first spawn came at a median
+  of 19 s, 90% by 91 s; 9.5% of first spawns are after part 1.
+  [verified, 2026-12]
+- In the results BLK, `captureZone` > 0 only with a ground vehicle as the
+  last vehicle (599 of 599 players). [verified, 2026-12]
 - The results BLK of the last part holds a `player` block for each player:
   `name`, `clanTag`, `userId` (text), `team`, `squadId`, `kills`,
   `groundKills`, `navalKills`, `humanKills`, `teamKills`, `aiKills`,

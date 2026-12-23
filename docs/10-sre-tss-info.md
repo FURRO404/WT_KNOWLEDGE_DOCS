@@ -474,6 +474,9 @@ id:
   (`team_1` and `team_2`, each with `userId` and `name`). It has no cluster
   field and no scoreboard. `GET /<lang>/api/replay/<sessionId>` gives the
   replay record and its parts list. [verified]
+* Without a login, `GET /en/api/replay/<id>` answers 200 with
+  `{"replay":[],"replay_parts":[],"is_member":false}`. A logged-in record
+  has no vehicle fields. [verified, 2026-12]
 * `partsCount` is the number of the last part file, not the number of files:
   a finished battle has the parts `0000` to `partsCount`. [verified, 2026-12]
 * Lag of the list (16 new squadron battles, poll step 3 s): a battle showed in
