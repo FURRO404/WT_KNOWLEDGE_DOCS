@@ -501,6 +501,17 @@ on the fields: [verified]
   `deaths_hist` +3, `akills_hist` +3, `gkills_hist` +5, and left `activity`
   unchanged. [observed once, 2026-12]
 
+#### 3.4.0 The public web leaderboard and squadron page [verified, 2026-12]
+
+* `GET https://warthunder.com/en/community/getclansleaderboard/dif/_hist/page/<N>/sort/dr_era5`
+  needs no login. The JSON (`status`, `data`) has 20 squadrons a page, each
+  with `astat` and `transactions`. Page 2000 still answers.
+* `https://warthunder.com/en/community/claninfo/<name>` is public HTML: each
+  member's nick, rating as a whole number, activity, role and join date.
+* The player profile pages answer 403 with a Cloudflare challenge.
+* How fast the web leaderboard follows the `char` leaderboard after a battle
+  is not measured.
+
 #### 3.4.1 The `transactions` ring [observed, meaning not known]
 
 The squadron page and the leaderboard rows carry `transactions`, a list of
@@ -512,6 +523,9 @@ exactly 100 ids of 63 bits.
   battle between two squadrons. It is not proven.
 * A small squadron with 53 battles still had 100 ids, so non-battle events are
   in the ring too.
+* Against replays of known squadron pairs: 12 of 12 pairs shared an id in
+  their rings, where two random squadrons share one at a rate of 5.0%. So a
+  shared id marks a battle between those two squadrons. [verified, 2026-12]
 * None of 93 known session ids matched an id or one half of an id. The hash of a
   session id (MD5, SHA-1, SHA-256, SHA-512, several string forms) does not equal
   any `transactions` id of the squadron pairs that fought in the stored battles.
