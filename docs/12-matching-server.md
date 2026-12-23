@@ -196,6 +196,12 @@ and `members` (`memberId`, `userId`, `name`, `public`, `private`). A member's
   1,339 cases. The one miss was an aircraft in a ground battle whose player
   `mrank` came from the other battle rating table (the tank one), not the
   value in `crafts_info`. [verified, 2026-12]
+- The results BLK at the end of a server replay's last part holds the final
+  value in `matchingInfo.<uid>.mrank`: the rank of the player's last vehicle
+  at the end of the battle. In 5 squadron battles (80 players) that rank left
+  one lineup vehicle for 47 players (59%). For the rest, 2 to 4 lineup
+  vehicles share the rank, sometimes ground and air vehicles together.
+  [verified, 2026-12]
 
 - Room bans: `private.blacklist` is a list of user ids. The owner changes it
   with `mrooms.set_attributes`.
