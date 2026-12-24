@@ -792,6 +792,11 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   0xFF was 47 % of all stream bytes; a stream was 53 bytes on average and
   decoded to 168 bytes (4.83 M streams). In one ground battle the averages
   were 19 and 60 bytes (0.83 M streams). [verified, 2026-11]
+- The packed position in the state is two `uint32` a and b: 22-bit x
+  (a >> 10), 20-bit y ((a & 0x3FF) << 10 | b >> 22) and 22-bit z
+  (b & 0x3FFFFF). x and z map to ±36,000 m, but y maps to −100 to +7,900 m. A
+  reader that leaves out the −100 puts each ground vehicle 100.0 m too high.
+  The 0xF030 spawn position is a check. [verified, 2026-12]
 - A bit before the state tells if it is delta-compressed. A compressed state
   is a block with its own length. A reader can skip a state that it cannot
   decode, or whose base packet is missing, and still read the aim point, the
@@ -1669,7 +1674,13 @@ The game makes this list from `config/damagemodelparts.blk` in
   ids were the same in replays from three different servers. They change
   when the BLK changes, so build the list from the BLK of the same game
   version.
-- The list for game 2.59 is in `data/dm_part_names_2.59.json`.
+- The list for game 2.59 is in `data/dm_part_names_2.59.json`. The list for
+  game 2.63 (5,131 names) is in `data/dm_part_names_2.63.json`. Ids moved
+  between the two: 2.63 has 918 `transmission_dm`, 1456 `cannon_breech_dm`,
+  1533 `track_l_dm`, 1638 `commander_dm`, 1661 `loader_dm`, 4338 `fuse_dm`,
+  4539 `wing_l_dm`, 4549 `tail_dm`, 4697 `pilot_dm`. [verified, 2026-12]
+- Build the list from the binary BLK. A JSON export that merges repeated
+  blocks changes the order and gives wrong names for the high ids.
 
 **Local part id.** Read the leaf blocks of `DamageParts` in the unit BLK in
 file order, nested blocks included. Keep only the parts that the vehicle
@@ -1861,6 +1872,8 @@ each turret of each aircraft. [verified, 2026-10]
 - Field 3 (3 × `float`): the world position of the tracked aircraft, 0 when
   field 2 is 0. In all 69 records it was 4 to 98 m from another aircraft, on
   the path behind it. It was 37 to 616 m from the sending aircraft.
+  In 78 low-rank battles of game 2.63 all 8,929 checked targets were enemy
+  aircraft (median 6 m). [verified, 2026-12]
 
 **0xF093, aircraft state at spawn (no name).** Object kind 11 (global 2).
 55 bytes. About 2 s after an aircraft spawns, and one time when it is parked.
@@ -1876,11 +1889,39 @@ Field 2 is the spawn counter byte of the aircraft, field 3 (`float`) the
 battle time in seconds. The aircraft track ended 2 to 12 s later in most
 cases. It is possibly a crew (pilot) loss. [unknown meaning, 2026-10]
 
-**0xF031 and 0xF13E (no names).** Object kind 0, at damage to an aircraft.
-0xF031: field 1 `uint32` part id (`0x10D0` to `0x1302`), field 2 `uint32`
-random-looking value, equal for parts sent together, two bits. 0xF13E: bit,
-`uint32` part id (same range), `float` 1.4 to 3.8, 3 × `float` small local
-offset. [unknown meaning, 2026-10]
+**0xF031, aircraft part breaks off (no name).** Object kind 0. Field 1
+`uint32` is the global part id. Field 2 `uint32` is a random-looking value,
+equal or nearly equal for parts sent together (probably a seed). Fields 3 and
+4 are bits, meaning not known. The parts are tails, wing spars, landing
+gears, flaps, elevators, stabilizers, ailerons, fins and rudders. 2,282 of
+2,902 messages came at most 2 s from the death of the aircraft. [verified
+part ids; probable meaning, 78 battles of game 2.63, 2026-12]
+
+**0xF13E, hit mark on an aircraft (no name).** Object kind 0. Field 1 bit
+(meaning not known), field 2 `uint32` global part id, field 3 `float` 1.4 to
+3.9 (probably the size of the mark), field 4 the hit point (3 × `float`,
+metres, same axes as 0xF0E9). 12,438 of 15,363 messages have a 0xF0E9 on the
+same aircraft at the same millisecond. It is probably the visible hole.
+[verified part and point; probable meaning, game 2.63, 2026-12]
+
+**0xF070 and 0xF052, turret fire of an aircraft (no names).** Object kind 0,
+same layout: field 1 `uint8` spawn counter byte (equal to field 5 of 0xF030),
+field 2 `uint16` index of the turret gun, fields 3 and 4 `int16` aim angles in
+the turret's own axes. About every 0.5 s while the gun fires. [verified,
+2026-12]
+
+- 0xF052 is probably the AI gunner: in 1,739 of 1,740 messages a turret of
+  that aircraft had an air target in 0xD041 at most 0.6 s away. 0xF070 is
+  probably the player's own aim: this was so in only 30 of 8,184.
+- The angle scale is about 65 units per degree, probably value / 32767 × 500
+  degrees. Rear turrets measure from the rear. Some turrets have turned axes.
+  [probable, 1 battle, 2026-12]
+
+**0xF075 and 0xF077, service on the airfield (no names).** Object kind 0.
+0xF075 has no fields and starts the service. About 2.3 s later 0xF077 comes
+with one `uint8` of bits. Bit 4 is a refuel (0xF0F9 `UnitRefuel` at the same
+millisecond) and bit 2 is a rearm (0xF054 `UnitRearm`). This was so in 48 of
+48. Bit 1 is probably a repair. [verified for bits 2 and 4, 2026-12]
 
 **0xF061 (no name).** Object kind 0, 8 bytes, at aircraft spawns: the spawn
 counter byte and five bits (bit 6 always 1). [unknown meaning, 2026-10]
@@ -2000,18 +2041,28 @@ field: a varint size and a binary DataBlock with `hintType`, `name`
 `action` (`show`/`hide`), `shouldFadeOut`, `time`, `priority`, `isOverFade`,
 `target_marking`, `object_var_*`. [verified, 2026-10]
 
-**0xF0D7, unit map marker (no name).** Global 2, 40 bytes, re-sent every 2 s
-per unit. Only in some battles (low-rank ground battles and naval). Field 9
-`uint32` is a unit uid and field 1 is the position of that unit (within 30 m
-in 1,061 of 1,061 ground records). Field 2 is a class bit: `0x10000` light
-tank, `0x20000` medium, `0x40000` heavy, `0x100000` anti-aircraft; ships use
-`0x100`, `0x400`, `0x800`, `0x800000`. Field 6 is the team (1/2), field 5 a
-`float` 2.0 (ground) or 5.0 (ships), probably the lifetime. 127 of 178 marker
-series start within 1 s after a 0xF037 `UnitDetected` that names the same
-unit as spotted. [verified position and uid; probable meaning, 2026-10]
+**0xF0D7, unit map marker (no name).** Global 2, 40 bytes. Field 1 is the
+position and field 9 `uint32` the uid of the marked unit (position within 30 m
+in 1,061 of 1,061 ground records). Field 2 is a class bit. In game 2.63:
+`0x100` light tank, `0x200` medium, `0x400` heavy, `0x800` tank destroyer,
+`0x1000` anti-aircraft. In 2.59 the ground values were 256 times larger, and
+ships used `0x100`, `0x400`, `0x800`, `0x800000`. Field 5 `float` is the
+lifetime in seconds, field 6 the team (1/2), field 8 the kind of marker, field
+10 a second unit uid or `0xFFFFFFFF`. [verified position and uid, 2026-10;
+class bits of 2.63 on 1,782 messages, 2026-12]
+
+- Kind 0, lifetime 5 s: a hit. 1,257 of 1,278 came at the same millisecond as
+  a hit on that unit. Field 6 is the team of the marked unit.
+- Kind 4, lifetime 2 s: sent again every 2.0 s while the mark stays. Field 6
+  is the enemy team, which sees the mark. In 2.59, 127 of 178 series started at
+  most 1 s after a 0xF037 `UnitDetected` for the unit; in 2.63, 5 of 30.
+- Kind 7, lifetime 4 s: field 10 is an enemy of the marked unit, mostly an
+  aircraft. Rare (16). The meaning is not known.
 
 **0xF142 `TargetDesignationMark`.** Global 2. Field 1 world position, field 2
-`uint32` 0 to 11 (meaning not known), field 3 a bit (always 1). Each mark is
+`uint32` is the player slot of the player who set the mark (36 of 42 marks lay
+at most 2.3° from the aim of that player [verified, 1 battle, 2026-12]),
+field 3 a bit (always 1). Each mark is
 sent one time per team mate (7 copies in 8v8, 3 in 4v4, 2 in 3v3). Median
 53 m to the nearest unit. [verified layout, 2026-10]
 
@@ -2069,6 +2120,11 @@ fields" below). 0xF0BD has `uint8` barrel, `uint8` slot and
   `EventFireSystemStartBurnWithOffenderInPosNetMsg` is in the same frame in
   plain metres (a fuel tank fire point matched its model part with z
   mirrored). [verified, 2 ground battles of game 2.61, 2026-11]
+- **Aircraft use another scale.** The 0xF0E9 hit point of an aircraft is
+  value × 300 / 32767 m. The point in 0xF13E of the same hit gives the factor
+  300 as the median on all three axes (2,429 points on x). Ground vehicles
+  keep 50: the side tracks then lie 1.25 m from the centre. [verified, 78
+  battles of game 2.63, 2026-12]
 - Fields 1 and 3 of 0xF15F and field 1 of 0xF0C2 hold the offender object id
   (`uint16`, uid | 0x800 for a ground unit).
 
