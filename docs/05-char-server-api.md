@@ -272,9 +272,10 @@ bzip2). A client that does not send this header gets the plain blob.
 
 * `GET /json`: HTTP 200 with a small JSON body:
 
-      {"result":{"success":false,"error":"<CODE>"}}
+        {"result":{"success":false,"error":"<CODE>"}}
 
-  A JSON body from a read is always an error. A success is always binary.
+    A JSON body from a read is always an error. A success is always binary.
+
 * `POST /char`: HTTP 200 with a text body `!ERROR:<CODE>`. A BLK success never
   starts with `!` (`0x21`), so the first byte tells the two apart.
 
