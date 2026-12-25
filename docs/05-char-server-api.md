@@ -1041,7 +1041,7 @@ Login codes: see section 1.5.
 
 This section lists every `char` action name found in the 2.63 client: the
 Linux client binary and the game scripts of the datamine (2.63.0.47). Together
-they hold 142 names that start with `cln_` or `ano_`, and a few names with other
+they hold 153 names that start with `cln_` or `ano_`, and a few names with other
 prefixes. The server can know more actions than the client names, so this is
 not a list of every action on the server. [source]
 
