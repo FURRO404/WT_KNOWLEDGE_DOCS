@@ -595,20 +595,30 @@ and 11 air simulator battles of 2.63. [verified, 2026-12]
 - Radar state is bits 8–9: `11` track, `00` search. `10` is the 641-bit block;
   it follows a track block (983 of 983). Its bits 10–41 are a `float`, the
   battle time of the record.
-- The block in the aircraft sync is a list of slots: one flag bit each, then an
-  entry when set. With `p` = the flag bit of an entry: bits `p+1..8` are
-  probably the weapon index. Entry kinds: IR 512 bits (513 when bit `p+83` is
-  set), radar 592 (bits `p+39..40` = `11`), a target insert of 297 or 289 inside
-  an entry, and an unknown kind of 281. 925,629 of 980,837 blocks split exactly.
-- IR entry: state `p+42..44` (0, 2, 3, 4, 5), lock time `p+49`, gimbals `p+85`
-  and `p+117` (largest seen 1.242 rad), axis `p+149`, half fov `p+341` and
-  `p+373`, a `float` at `p+412` (probably a scan angle). Three `float` at
-  `p+245..340` are set in state 4; meaning not known. The 513-bit form moves
-  the fields after bit `p+83` by one.
-- Target insert: a world position at `p+85` (IR entry) or `p+83` (radar entry).
-  It is mostly a designation of another sensor, not a seeker lock.
-- Radar entry state is 0, 2 or 5; 5 with a target insert is usual before launch.
-- State 6 did not occur (0 of 357,695). It was probably a radar entry read as IR.
+- The block in the aircraft sync is a list of slots: one flag bit, `uint32`
+  weapon id, `uint8` class id, class body. In 2.63 the slots run to the end of
+  the block (1 to 3 seen); the 2.61 client writes 9 flags. A parser built from
+  the client writer reads 161,643 of 161,643 blocks of one 2.63 battle.
+  [verified]
+- Class ids: 0 optical (IR and TV), 2 laser, 3 radar, 5 probably ground point
+  guidance (the 281-bit entry: `uint8` state, `float` time, a far world point,
+  a small vector, `uint8`).
+- With `p` = the flag bit: the state is a full `uint8` at `p+41` (0, 0x20,
+  0x21, 0x30, 0x31, 0x40, 0x50). Its top 3 bits are the old 0, 2, 3, 4, 5
+  state. State 0x21 adds one `float`.
+- Optical entry: lock time `p+49`, gimbals `p+85` and `p+117`, axis `p+149`,
+  angular velocity of the axis `p+245..340` (rad/s; median 0.997 of the true
+  line-of-sight rate), half fov `p+341` and `p+373`, a `float` at `p+405`
+  (meaning not known).
+- Target designation inside an entry (289 or 297 bits): capability bit,
+  presence bit, position, velocity, a third vector (always 0), a bit and an
+  optional `uint8`. Position median 43 to 76 m from the nearest aircraft,
+  velocity median 1.7 m/s off. A radar with no designation capability has no
+  presence bit (the 591-bit entry).
+- In flight, radar: the position at bit 12 is the designation position and its
+  velocity is at 108. The state is 2 bits: 0 search, 3 track, 2 adds the time
+  `float`. The range is an `int16` with scale 30000 m, so reading it as a plain
+  number gives 9% too high. [probable]
 
 **Seeker blocks of a guided missile in flight.** The weapon sync of a missile
 carries a seeker block of a fixed bit length for each seeker kind. Read the
