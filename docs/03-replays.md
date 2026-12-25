@@ -581,6 +581,35 @@ those battles never sent the afterburner value. [verified, 2026-10]
   3,120 of 3,132 and 17,397 of 17,412 syncs of three duels. In a server
   replay they are always 0. [verified, 2026-10]
 
+**Seeker blocks in 2.61 and 2.63.** The two sections below use 2.59 offsets.
+From 2.61 the lengths and offsets differ; use these. Checked on 2.61 test data
+and 11 air simulator battles of 2.63. [verified, 2026-12]
+
+| In flight (0xF11A) | Radar | Radar, state change | IR |
+|---|---|---|---|
+| length (bits) | 609 | 641 | 277 |
+| target position (3 × `float`) | 12, 44, 76 | +32 | none |
+| line of sight (3 × `int16`) | 342, 358, 374 | +32 | 51, 67, 83 |
+| range (`uint16`) | 456 | +32 | none |
+
+- Radar state is bits 8–9: `11` track, `00` search. `10` is the 641-bit block;
+  it follows a track block (983 of 983). Its bits 10–41 are a `float`, the
+  battle time of the record.
+- The block in the aircraft sync is a list of slots: one flag bit each, then an
+  entry when set. With `p` = the flag bit of an entry: bits `p+1..8` are
+  probably the weapon index. Entry kinds: IR 512 bits (513 when bit `p+83` is
+  set), radar 592 (bits `p+39..40` = `11`), a target insert of 297 or 289 inside
+  an entry, and an unknown kind of 281. 925,629 of 980,837 blocks split exactly.
+- IR entry: state `p+42..44` (0, 2, 3, 4, 5), lock time `p+49`, gimbals `p+85`
+  and `p+117` (largest seen 1.242 rad), axis `p+149`, half fov `p+341` and
+  `p+373`, a `float` at `p+412` (probably a scan angle). Three `float` at
+  `p+245..340` are set in state 4; meaning not known. The 513-bit form moves
+  the fields after bit `p+83` by one.
+- Target insert: a world position at `p+85` (IR entry) or `p+83` (radar entry).
+  It is mostly a designation of another sensor, not a seeker lock.
+- Radar entry state is 0, 2 or 5; 5 with a target insert is usual before launch.
+- State 6 did not occur (0 of 357,695). It was probably a radar entry read as IR.
+
 **Seeker blocks of a guided missile in flight.** The weapon sync of a missile
 carries a seeker block of a fixed bit length for each seeker kind. Read the
 bits MSB first in each byte. A multi-byte number is little-endian from its bit
@@ -1798,7 +1827,14 @@ battles: every message reads to its last bit and writes back byte-exact,
   millisecond (latest 62 ms later). The bit is 0 on empty ammunition slots
   (the damage-model event stream's b0). ver = field 5 of the unit's last
   0xF030 spawn (7,682 of 7,682 states in one battle); the client skips a
-  state whose ver differs from the unit's. Aircraft states use another layout.
+  state whose ver differs from the unit's.
+- **Aircraft (type 16) use the same layout** for 0xF09A and 0xF0CB: 152,554 of
+  152,554 states of 2.61 and 2.63 read to the last bit. The part index is the
+  leaf index of `DamageParts` in the flight model BLK, with no skeleton filter
+  (2.63: hp 0 at the 0xF031 part for 2,890 of 2,902). n is often larger than the
+  leaf count: the extra entries are probably external stores, with the bit
+  cleared on release. 0xF0CB marks 2 and 3 also occur (3 only with hp 65535).
+  [verified layout and index; probable extras, 2026-12]
 - 0xF0CB (`DvmDamageDataForReferee`; 0xF13B uses the same reader): `u8` ver,
   1 bit x, [x = 1: `i16` n2, `u16` unit id (0xFFFF none), n2 × (bit 0 | bit 1
   + `u16`); x was 0 in all messages], `i16` n, n × (bit 0 = default | bit 1, 4
@@ -1884,25 +1920,22 @@ counter byte (see 0xF030); fields 7 and 8 two bits, both 1 with velocity 0.
 12 packets of this id go to object kind 4 with no fields. [verified for 1–5,
 2026-10]
 
-**0xF04F (no name).** Object kind 0, 22 packets, only propeller aircraft.
-Field 2 is the spawn counter byte of the aircraft, field 3 (`float`) the
-battle time in seconds. The aircraft track ended 2 to 12 s later in most
-cases. It is possibly a crew (pilot) loss. [unknown meaning, 2026-10]
+**0xF031, aircraft part cut off (no name).** Object kind 0. It is the `cut`
+damage effect. Field 1 `uint32` global part id, field 2 `uint32` random seed of
+the cut event (parts of one event share it). Field 3 bit selects the destroyed
+variant (part state 4, not 2): probably destroyed by explosion or crash, not
+shot off (with a hit at the same millisecond in 3 of 1,058, against 473 of
+1,808 for bit 0). Field 4 bit (36 of 2,902, flaps) is probably a flap torn off
+by airspeed. [verified ids and field 3 effect in client code; probable
+meanings, 2026-12]
 
-**0xF031, aircraft part breaks off (no name).** Object kind 0. Field 1
-`uint32` is the global part id. Field 2 `uint32` is a random-looking value,
-equal or nearly equal for parts sent together (probably a seed). Fields 3 and
-4 are bits, meaning not known. The parts are tails, wing spars, landing
-gears, flaps, elevators, stabilizers, ailerons, fins and rudders. 2,282 of
-2,902 messages came at most 2 s from the death of the aircraft. [verified
-part ids; probable meaning, 78 battles of game 2.63, 2026-12]
-
-**0xF13E, hit mark on an aircraft (no name).** Object kind 0. Field 1 bit
-(meaning not known), field 2 `uint32` global part id, field 3 `float` 1.4 to
-3.9 (probably the size of the mark), field 4 the hit point (3 × `float`,
-metres, same axes as 0xF0E9). 12,438 of 15,363 messages have a 0xF0E9 on the
-same aircraft at the same millisecond. It is probably the visible hole.
-[verified part and point; probable meaning, game 2.63, 2026-12]
+**0xF13E, damage effect on an aircraft part (no name).** Object kind 0. Field 1
+bit: 0 = effect flag `0x4`, 1 = flag `0x8` of the part's damage effect mask,
+probably `smoke` and `flame`. Field 2 `uint32` global part id, field 3 `float`
+1.4 to 3.9 (probably the duration in seconds), field 4 the point (3 ×
+`float`, metres, same axes as 0xF0E9). 12,438 of 15,363 have a 0xF0E9 on the
+same aircraft at the same millisecond. [verified flags in client code;
+probable names, 2026-12]
 
 **0xF070 and 0xF052, turret fire of an aircraft (no names).** Object kind 0,
 same layout: field 1 `uint8` spawn counter byte (equal to field 5 of 0xF030),
@@ -1922,9 +1955,6 @@ the turret's own axes. About every 0.5 s while the gun fires. [verified,
 with one `uint8` of bits. Bit 4 is a refuel (0xF0F9 `UnitRefuel` at the same
 millisecond) and bit 2 is a rearm (0xF054 `UnitRearm`). This was so in 48 of
 48. Bit 1 is probably a repair. [verified for bits 2 and 4, 2026-12]
-
-**0xF061 (no name).** Object kind 0, 8 bytes, at aircraft spawns: the spawn
-counter byte and five bits (bit 6 always 1). [unknown meaning, 2026-10]
 
 #### Units in general
 
@@ -2013,6 +2043,41 @@ hit on the unit. It marks a broken turret drive. [verified name and hit link]
 `float` 0.9 to 1.1 (probably a size), field 3 `uint32` effect kind (9 or
 397). These are flak bursts. Only 10 of 1,868 match a 0xD08E.
 
+#### Ids solved in 2026-12
+
+Checked on 78 battles of game 2.63 and static reads of the 2.61 client.
+
+| Id | Meaning | Certainty |
+|---|---|---|
+| 0xD044 | Sent by the replay snapshot writer at the start of each part that follows a state part. `int32`, always −1, probably the locally controlled unit | sender verified |
+| 0xD079 | A unit changed vehicle. `uint32` old unit object id, bit 1. Pairs with the new entity that has `unit__changedFromEid` (1,294 of 1,333) | verified |
+| 0xD11B | Mission setting `useKillStreaks`, one time at start | verified |
+| 0xF015 | A ground unit is destroyed by leaving it, the kill goes to the last attacker. `int32`, then the 6-byte projectile key | probable (4 of 4) |
+| 0xF04E | Aircraft death by drowning. 3 × `float` position | verified |
+| 0xF04F | Engine i destroyed, for an engine with no part that can be cut off. `uint8` engine, `uint8` spawn counter, `float` battle time | probable |
+| 0xF061 | Aircraft state at spawn: spawn counter, 3 weapon trigger bits, one flight model bit, a bit that is 1 on airfield spawns (probably gear down), a bit always 1 | probable |
+| 0xF09F | A turret gun finished its reload. `uint16` trigger, `uint16` gun, `uint32` (−1 or an unknown number) | verified first two |
+| 0xF0A1 | A turret reload is scheduled. `uint8` trigger, `int32` end tick at 48 per second | verified (24 of 29) |
+| 0xF0C7 | A winch detaches. `uint16` unit object id | verified |
+| 0xF0E3 `RocketAuthorityApprovedState` | State of a rocket in flight about every 0.33 s: 11 header bytes, position (3 `double`), quaternion (4 `float`), velocity (3 `double`), `uint32` tick at 48 per second, 5 zero bytes | verified |
+| 0xF0F6 `UnitScoutResult` | On the scout. Two bits, the second is success | verified |
+| 0xF14B | Damage effect on one weapon: 3 bits, `uint32` weapon slot, `uint32` index, projectile key. Tanks: probably smoke launchers; aircraft: rockets and bombs | probable |
+| 0xF14C | Damage effect on a 3D decoration of a ground unit: `uint8` index, bits fire, explosion, cut | verified |
+| 0xF17A | The shell explodes in the main gun. Payload `00 01 02` | probable (3 of 3) |
+| 0xF17B | `uint8` 0, `float` 5.0. Possibly a misfire delay | unknown (1 message) |
+
+ECS message classes:
+
+- `0xb4b5f29f` `EventNetExhaustBackfireFxStartNetMsg` (tank exhaust effect,
+  empty body) and `0x1645a316` `EventCreateNotLockedFxNetMsg` (effect name and
+  transform). Both verified by hash.
+- `0x5ef9d823` (no name): the explosion of a bomb or rocket with its targets.
+  The entity is the bomb or rocket. The first list holds aircraft, each with 9
+  `Point3`; the last list holds ground entities. [layout verified on 1,386 of
+  1,402]
+- A second check for a guessed message name: the event type hash is FNV-1a of
+  the event name without `NetMsg`.
+
 #### Effects and world
 
 **0xD08E `PlayExplosionVisual`.** Object kind 11. Field 1 `uint32` effect
@@ -2042,10 +2107,6 @@ battle: many in the first 20 s, then two every 90 s. [verified, 2026-10]
   minus the current time (for example 94.85 − 17.17 = 77.68). It is 90 at each
   90 s resync. Field 4 is a bit, always 0.
 
-**0xD044 (no name).** Global 3, `int32` −1, sent with each 90 s weather resync.
-**0xD11B (no name).** Global 3, one bit (0), one time per battle at 3.7 to
-4.2 s. [unknown meaning, 2026-10]
-
 **0xF0F7 / 0xF0F8 `InteractiveObject…State`.** Object kind 24. In ground
 battles the interactive object is a tank turret thrown off by an ammunition
 explosion (the create record holds `cls_turret`, `bone_turret` and the tank
@@ -2058,13 +2119,29 @@ model). [verified, 2026-10]
 - 0xF0F7 (124 bytes, every 4 s): offset 7 tick, offset 11 position
   (3 × `double`), offset 35 quaternion. The rest is not decoded.
 
-**0xF122 `TerraformPatchAlt` / 0xF123 `TerraformData`.** Global 0, ground
-battles. Payload: varint bit length, byte 1, varint compressed size, varint
-raw size, then a zstd frame. A 0xF122 frame holds a `uint8` row count, then
-rows of `uint16`, `uint8`, `uint8` n and n zigzag varints; this framing ends
-exactly at the raw size in 5 of 5 samples. The meaning of the row values
-(ground deformation by explosions) is not decoded. 0xF123 is sent every 90 s
-with a different inner format. [verified framing, 2026-10]
+**0xF122 `TerraformPatchAlt` / 0xF123 `TerraformData`.** Object `0x5800`,
+ground battles. Ground deformation. Payload: varint bit length, `uint8` flag.
+Flag 1: varint packed size, varint raw size, a zstd frame. Flag 0: the raw
+bytes follow (raw size 255 or less). [verified, 2026-12]
+
+- A patch is 256 × 256 cells. Cell index = x + 256 × y. Patch number =
+  px + 128 × py.
+- Cell value `alt`: height offset = alt × 5 / 255 − 4.1 m (`terraform` in
+  `config/gameparams.blk`: `minLevel` −4.1, `maxLevel` 0.9). 209 is zero.
+  [zero verified; scale probable]
+- 0xF122 raw: varint row count, then rows {`uint16` patch, `uint8` alt, varint
+  k, k varints}. The first varint is a cell index, each later one is the step to
+  the next. 3,703 of 3,703 end exactly. Alt 209 removes the cell.
+- 0xF123 raw, the full state (about every 90 s): per patch `uint16` patch,
+  `uint32` block size in bits (from the start of this field), runs of {`uint8`
+  alt, varint start step from the previous run start, `uint8` count}. Zero
+  cells are left out. This is `TerraformComponent::serialize` of the Dagor
+  source. 5,606 of 5,606 blocks end exactly.
+- Applying 0xF122 on a 0xF123 gives the next 0xF123: 3,160,630 of 3,160,630
+  changed cells with one alt in the message match. A cell with two alts in one
+  message (0.7%) takes the later row in 91%.
+- The 32,768-cell grid covers the heightmap world box. [from the engine source,
+  not checked]
 
 #### Mission
 
@@ -2109,10 +2186,6 @@ at most 2.3° from the aim of that player [verified, 1 battle, 2026-12]),
 field 3 a bit (always 1). Each mark is
 sent one time per team mate (7 copies in 8v8, 3 in 4v4, 2 in 3v3). Median
 53 m to the nearest unit. [verified layout, 2026-10]
-
-**0xD079 (no name).** Global 3, `uint32` unit uid (with `0x800` for ground
-units) and a bit (1). One per player in the first 10 to 45 s, then more
-during the battle. [unknown meaning, 2026-10]
 
 **0xF095 (no name).** Object kind 4, index 0 and 1, only in the air duels.
 Field 1 `uint8` team (1/2), field 2 `int32` 0 at round start and −1 at round
@@ -2171,6 +2244,26 @@ fields" below). 0xF0BD has `uint8` barrel, `uint8` slot and
   battles of game 2.63, 2026-12]
 - Fields 1 and 3 of 0xF15F and field 1 of 0xF0C2 hold the offender object id
   (`uint16`, uid | 0x800 for a ground unit).
+
+**0xF0E9 tail after the normal.** From the client's writer and reader (2.61),
+checked on 153,268 hits of 2.61 and 30,991 of 2.63. Bit 0 is the first bit
+after the normal, MSB first. It has no second direction. [2026-12]
+
+| Bits | Type | Meaning |
+|---|---|---|
+| 0–7 | zigzag varint | physmat id of the part: index in `physmat.blk` without `__DefaultParams` (27 steel, 28 aluminum armor, 34 ship wood). Probable mapping |
+| 8 | bit | shell stopped (no penetration) |
+| 9 | bit | ricochet |
+| 10 | bit | shell exploded on this hit (62,735 of 62,799 with a 0xF133). Probable |
+| 11–26 | `int16` × 20/32767 m | splash inner radius (`explosiveMassToInnerRadius`), 0 with no filler. Probable table |
+| 27–42 | `int16` × 20/32767 m | half the caliber |
+| 43–58 | `int16` / 32767 m | caliber |
+| 59–74 | `int16` × 100/32767 | damage of the direct hit, at most 100. Probable |
+| 75–90 | zigzag varint | hit effect (FX) id, differs per game build |
+| 91–98 | `int8` × 5/127 | always 1.0 |
+| 99– | LEB128, 1 or 2 bytes | projectile props id, as in 0xF15F |
+| next 8 | `int8` × π/127 | angle from the shell props, meaning not known |
+| last 8 | `int8` × π/127 | second angle, meaning not known |
 
 **Hit result fields.** [verified in the data, 17,700 hits from recorded ground battles of game
 2.61, 2026-11]
