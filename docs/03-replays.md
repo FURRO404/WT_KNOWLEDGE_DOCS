@@ -1880,6 +1880,89 @@ zstd block (varint packed size, varint raw size). In these replays they come
 about every 90 s and hold large objects, mostly class 14 (`ObjectsGroup`,
 the map objects). [verified for the frame, 2026-10]
 
+#### ECS components (2.61 and 2.63, 2026-12) (type 6, 0x22-0x26)
+
+All 20 name hashes that had no name are now named (FNV-1a 32 of the name; names from client strings and datamine templates) [verified by hash]:
+
+| Hash | Name | Type, seen on |
+|---|---|---|
+| 07477738 | aps__timeToRearm | float, replicated only (counts down from 45) |
+| 43f23139 | aps__rearmState | int 0/1/2, replicated |
+| 175f954e | aps__timeToReady | FloatList, tank+unit_aps |
+| 34bd8c00 | aps__demandAngles | Int16List |
+| 67aa31b4 | aps__engaged | BoolList |
+| 893de59e | aps__shotCountRemain | IntList |
+| 80223126 | curFrameDt | float, every unit creation (~0.019) |
+| fa3309f6 | curUnitTickDt | float, same value as curFrameDt |
+| 93c0ddd6 | unit_storage__light_vehicle | storage blob, template light_vehicle (2.61 only) |
+| d0545e1c | torpedo_program__diveDepth | torpedo (value 1) |
+| de470071 | torpedo_program__magneticFuseSensitivity | torpedo (2000; 2.63 only) |
+| 0ddbb81a | sound_point__near_dist | sound_point_constant |
+| 6efc2f19 | sound_point__event_name | e.g. ground/ambient/radio_station |
+| 932ce483 | sound_point__length | sound_radio_localized |
+| 2e7180c1 / a389dcd9 / 5018b92c / f2245d7c | sound_area__use_height / __grid_step / __event_name / __area_names | sound_area |
+| 5d66b208 / ae63f7f2 | emitter__intensity / emitter__material | envi_emitter_cylinder ("water") |
+
+Templates seen (58): aircraft, tank, ship, fortification (each with +player_unit, +unit_aps, +cloth_wind), light_vehicle, simple_tank, simple_ship, unit_loader+rail_wagon, sync_player(+bot_player), rocket, rocket+arh_shell, bomb, payload, jettisoned, torpedo, damage_area, smoke, ammo_box_primary/secondary/special, extinguisher_ecs, medicalkit_ecs, toolkit_ecs, tank_smokescreen_ecs, ship_extinguisher_ecs/ship_toolkit_ecs/ship_smokescreen_ecs, destroy_ri_box_area, destroy_ri_sphere_area, destructed_model, ri_gpu_object, camera_fx, ecs_fx, sparks_short_circuit, lamps (lamppost_a/b/c, omni_light*, spot_light, aircraft_warning_light_red, tunnel_a_light_orange), sound_*, envi_emitter_cylinder, ad_water_supply_medium, msg_sink, server_load_stat.
+
+172 components seen in total. Useful ones that the bank does not list yet (counts: creations + replications in 2.63 ground / 2.63 sim / 2.61):
+- `killerEid` (unit; 0 / 92 / 2254): entity of the killer, set at creation of the dead unit's next entity. `unit__changedFromEid` (1333 / 420 / 5403): previous entity of the same unit.
+- `supportForPlr` (2.61: 458 + 189 replications): player entity a support unit (drone, scout plane) belongs to. `ownedByPlr` is also replicated (1896 times in 2.61).
+- `grid_obj__hidden` replicated (1441 / 643 / 5311): unit shown or hidden. `team` is replicated too (251 in sim).
+- `mod__count`, `mod__total_count`, `mod__ownerEid` on the modification entities (extinguisher_ecs, medicalkit_ecs, toolkit_ecs, tank_smokescreen_ecs, ship_*): charges left, replicated at each use (1363 / 3690 / 13575). 4294967295 = unlimited. `modEids` on the unit lists them.
+- `tank_engine__overheat` (351 / 296 / 1821 replications) and `tank_engine__isWorking` (91 / - / 138): engine overheat flag and engine on/off.
+- `reloadedFromAmmoBoxCount` (IntList[3], replicated 106 / - / 479), `canReloadFromBox` (BoolList[3]), `reloadFromBoxTriggerGroupMask`; ammo boxes: `ammo_box__bulletCount`, `ri_extra__owner` (unit that placed it), `ri_extra__riSyncDesc`.
+- Ships: `ship__repairBreachesRemainingTime` (932,112 replications in 2.61), `ship__unwateringRemainingTime` (121,794), `ship_cover_parts__*` (compartment ids, positions, water as Point4 per compartment, weight), `ship_breaches__*`, `ship_damage_control__presets / __priorities / __isPresetBased / __timePenalty`, `ship__pumpsPartId`.
+- `smoke` entity: `smoke__pos`, `__radius`, `__time`, `__fx_time`, `__activate_time`, `__smokeFxName` (smokescreen_medium, ...), `__target_signature_type_flags`, `__transparent_for_thermal`. Every smoke screen with position and lifetime.
+- `damage_area` entity (napalm, external ammo fire): `damage_area__pos1/pos2`, `__radius`, `__damage`, `__damageTypeId` (9), `__endTime`, `__vel`, `__fallVel`, `__burnFxType` (explosion_napalm_firespot, fire_ammo_external), `__seed`.
+- `destroy_ri_box_area__bbox__bmin/bmax/itm`, `destroy_ri_sphere_area__pos/radius`: areas where the mission removes map objects.
+- `server_load_stat__load` (float, 28,445 / 20,148 / 70,058 replications): server load, about once per second.
+- `base_player_id` on sync_player (player slot), `buffered_hud_data` (25-27 byte blob per unit, replicated; not decoded), `unitVersion` (1, 16, 17, 32, 48: same two nibbles as the 0xF030 spawn counter), `repair_system_parts_hp` (Point4 per part), `extinguish_system_*`, `fire_damage__nextUpdateTime`, `torpedo_component`, `payload_component`.
+Low value: ri_gpu_object__* (debris scatter), camera_fx__*, ecs_fx__*, lamps, sound_*.
+
+#### More message classes (2026-12)
+
+- New name: `0xf5e6b5c2` = `EventWarheadVisualExplosionNetMsg` [verified by FNV-1 hash; name token is in the 2.61 client]. 32 messages in 5 battles of 2.61. Layout already read: props id (varint), entity id, position, u16, float, 2 x u32.
+- `0x5ef9d823`: still no name (all identifier tokens of the client and datamine tried with Event/Cmd prefix and NetMsg/Msg suffix).
+- `0x2a247962`, `0x773e4201` stay "probable".
+- DasEventMsg: every event type seen in all 204 battles has a name. Nine types: EventAmmoStowageNetSync, EventAmmoStowageNetSyncReplanishmentReset, CmdAmmoStowageForceReloadGun (15, 2.61), EventEngineOverheatDamage, EventExtinguishSystemNetSync, EventFireSystemNetSync, EventProximityVisualDamageNetSync, EventShipBreachesNetSync, EventShipWaterNetSync. No unnamed type exists in this data.
+- **2.63 change in `EventSpawnBulletNetMsg`** [verified, 4,868 of 4,868 in 78 battles]: one new 8-bit field (varint or u8) after the second u16; value 0 in 4,865, 2 in 3. With it, all positions and velocities are sane; the 2.61 layout fails on every 2.63 message. The trailing u32 is sent only for bullet type 0 (4,848) and not for types 1 and 2 (20). In 2.61 it was the float -1.0; in 2.63 on airfield AA guns it is a float of 4,300 to 4,900 (probably fuse distance in metres; probable). The first u8 has the values 1, 17, 18, 33, 34, 49, 65, like `unitVersion` (probably the shooter's unit version).
+- The 2.63 air sim replays hold no EventSpawnBulletNetMsg at all (0 in 11 battles).
+
+#### Reflection variable list (2026-12)
+
+Names, read from the 2.61 client registration calls (id name:wire form). Every id below was seen in the data and decodes to its exact size unless marked.
+
+Base unit (kinds 0, 1, 9, 10): 2 dummyVarForCrewLayout, 5 dummyVarForMissionAddText (2 strings), 6 visualReloadProgress u8 (gone in 2.63), 7 briefMalfunctionState u16, 8 bombDelayExplosion f32, 9 delayWithFlightTime bool, 10 rocketFuseDist f32, 11 dummyForDeathInfo, 12 lastContactFrom vec3, 13 lastContactTo vec3, 14 lastContactTimeRel f32, 15 repairAssistee eid, 16 repairAssistant eid, 17 invulnerable bool, 18 enableGunners u8, 19 vulnerableByUnitUId int, 20 dummyForUnitFlags u32, 21 lowRateUnitFlags int, 22 unitState u16, 23 unitArmyNo u8, 24 stealthRadiusSq f32, 25 stealthArmyMask u8, 26 scoutStartTime f32, 27 scoutCooldown f32, 28 prepareRepairAssisteeTime f32, 29 nextUseArtilleryTime f32, 30 killer, 31 lastContactTime f32, 32 maskingFactor f32, 33 isAlternativeShotFreq bool, 34 isNeedRepairHelp bool, 35 prepareRepairAssistantTime f32, 37 prepareRepairCooldownsTime f32, 38 repairCooldowns bool, 39 fpvShellCameraControlEnabled bool, 40 curNightVisionMode int, 43 allowBailout bool, 45 extinguishAssistee eid, 46 extinguishAssistant eid, 47 prepareExtinguishAssistantTime f32, 48 isNeedExtinguishHelp bool, 49 supportPlanesCount int, 50 supportPlaneCatapultsFuseMask u8, 51 timeToNextSmokeScreen f32, 52 smokeScreenCount u8, 53 smokeScreenActived bool, 54 brokenTurretDriveJammedTime vec3, 55 brokenTurretDriveSpeed f32, 56 brokenTurretDriveMult f32, 57 isBreechDamaged bool, 58 hasModuleEffectsToRepair bool, 59 moduleEffectsRepairAtTime f32, 60 farthestExitZoneId int, 61 fuseModeIndex int, 62 lastBuildingTime f32, 63 crewStatMult f32, 64 enableCiwsGunners u8.
+
+Aircraft (kind 0): 67 timeRepair f32, 68 repairTimer f32, 69 timeToRearm f32, 71 persistentAerobaticsSmoke bool, 79 brokenPropFlags u8, 80 wingBreakRnd u8, 82 extThrustMult f32, 83 timeToRefuel f32, 84 timeToSurrender f32, 86 isOnAirfieldAndCanRearmedVal bool, 87 persistentAerobaticsSmokeId int, 88 ignoreCollisionDamage bool, 89 childUnit eid, 90 parentUnit eid, 92 droppedPlaneYawPitch vec3, **93 new in 2.63, no name** (u8 count n, then n x 64 bits; 153,268 + 103,522 records; not decoded).
+
+Ground model (kind 1, tank and ship): 67 isUnderwater bool, 68 underwaterTime f32, 69 superArtilleryCount u8, 70 camoGamma f32, 72 scorched bool, 73 healingCrewPart u16, 74 timeToHealingCrew f32, 75 gunnerTargetingQuality f32, 76 gunnerTargetingSpeedYawMult f32, 77 gunnerTargetingSpeedPitchMult f32, 78 timeToRearmNextBullet, 79 timeToRearmNextSecondaryBullet, 80 timeToRearmNextRocket, 81 timeToRearmNextSmokeGrenade, 85 timeToRearmNextTorpedo, 86 timeToRearmNextBomb, 87 timeToRearmNextMine (all f32), 88 playAnimId int, 89 timeToRearmNextMachineGun, 90 timeToRearmNextCoaxialGun, 91 timeToRearmNextMortar, 92 engineBrokenCooldownTimer, 93 transmissonBrokenCooldownTimer (f32), 96 batteryCharge f32, 97 deathEffectFireAmmo, 98 deathEffectOpenHatches, 99 deathEffectFireTotal, 100 deathEffectBarrelDown, 101 deathEffectCutAttaches, 102 isOpticRaised, 103 moveSysTraceRI (bool), 104 stealthCharge f32, 105 stealthEnabled bool, 106 stealthAnimTimer f32, 109 maxSpeedMult f32, 110 maxPowerMult f32, 111 fullExploded bool, 112 currentTriggerNo int, 113 isSpawnCamper bool, 114 sensorsExRefl u8, 115 deathEffectDamaged bool, 126 dummyVarForRearmState, 127 dummyVarForIndependentRearm (u32 list), 129 isEnableAlternativeTankControl bool.
+
+Tank level 3: 134 irProjectorEnabled bool, 135 dummyVarForTerraform, 136 sightDistance f32, 137 dummyVarForWeaponCooldown (u32 n, n x {u32, f32, u32}), 138 dummyVarForTrackDamage (2 bool), 140 gunnerAvailableTime f32, 192 rageScannerActive bool, 193 isCrewRegenerating bool.
+
+Ship level 3: 132 shouldDieAndFlip, 133 isPeriscopeEnabled, 134 periscopeCanBeEnabled (bool), 135 timeToKraken f32, 136 curTriggerGroup int, 137 isGrounded bool, 138 isSeparatedEnginesControl, 139 isVeryFewCrew (bool), 140 speedBoosterTime f32, 141 speedBoosterCount u8, 142 speedBoosterActivated bool, 143 speedBoosterStartTime f32, 144 metapartsRepairProgress f32, 145 oxygenAmount f32, 146 isElectronicWarfareActive, 147 isAbovePeriscopeDepth (bool), **148 dummyVarForPatches** (not decoded), 149 arePriSecTriggersCombined, 150 isCapturedByAsm (bool), 151 selectedEnemyBuoyancy int, 152 dummyVarForCrewLayoutInit u16, 153 isCoverDestroyed bool, 154 dummyVarForCapturers (eid list), 155 dcExplosionDepth f32, 156 lastCiwsActivateTime f32.
+
+Other kinds: 3: 2 isVisible, 4 dummyVarForChangeTm. 4: 2 curEnabledTime, 3 curZoneIntegrity, 4 dummyVarForChangeArea, 5 hudNumber. 5 (zone, by zone class): 2 armyNo, 3 flags, 67 mpTimeX100 / curZoneIntegrity / showOnTacticalMap, 68 conqTeam / reloadExplosives, 69 iconIdx, 70 dummyVarForCapturers, 71 dummyVarForCapturePart, 72 dummyVarForNumOfActiveCapturers. 6: 2 army, 3 missionObjective, 4 active, 5 visibilityTeamMask, 6 dummyVarForModules. 8: 2 status, 3 extendedEnding, 4 timeLeft, 5 targetPlayerId, 6 starterPlayerId, 7 targetPos, 8 timeToSwitchTarget, 9 customTimerValue. 11 object 0x5801: 2 timeToStayInRespawn, 3 countDownTimer, 4 state, 5 defaultTeam. 11 object 0x5804 (GeneralState): 2 lastSuperArtilleryTime, 3 battleAreaChangeTime, 4 battleAreaChangeToId, 5 useCustomSuperArtillery, 6 timeLeft u16, 7 dummyForBombingEvent, 8 customState (BLK), 9 forcedMapCellsAir, 10 forcedMapCellsGround, 11 dummyForUnlimitedControlEvent, 12 waterWindStrengthClamp, 13 weatherEffectsDummyVar, 14 dummyForExitZonesSettings, 15 dummyForMapTimers, 16 totalDomTeam, 17 totalDomTime, 18 totalDomMult. 0x5808: 2 teamAvgEloRatings (3 floats). 12: 2 dummyVarForEvents. 13: 2 dummyVarForEmitters. 15 team: 2 score, 3 tickets, 4 orderCooldownTotal, 5 orderCooldownLeft, 6 spawnScore f32, 7 roundScore f32. 16/17: 3 dummyVarForDamagedStateReflection, **4 dummyVarForDecorMask** (u8, varint n, n-bit mask: the decoration mask, pairs with 0xF14C; reads exactly on all records). 18: 2 reflectionHandlerVariable. 20: 2 score f32, 3 ordersUsed u8 (2.61 only). 21: 2 visible, 3 forTeam. 22: 2 areaFlags, 3 mapVisibilityDist. 25: 2 dummyVarForAmmoPartsMask.
+
+Player (kind 14): 2 uid, 3 invitedNickName, 4 nickLocKey, 5 clanTag, 6 title, 7 publicFlags, 8 decals (BLK), 9 team, 10 countryId, 11 memberId, 12 customState (BLK), 13 score u16, 14 dummyForSupportPlanes, 15 dummyForCrewUnitsList, 16 disabledByMatchingSlots, 17 brokenSlots, 18 wasReadySlots, 19 spareAircraftInSlots, 20 ownedSlots, 21 classinessMark, 22 timeToRespawn, 23 timeToRespawnInCoop, 24 forcedRespawn, 25 timeToKick, 26 guiState, 27 spectatedModel eid, 28 dummyForCountUsedSlots, 29 dummyForSpawnCosts, 30 dummyForSpawnDelayTimes, 31 dummyForKillStreaksProgress, 32 stateRefl u16, 33 squadScore, 34 ownedUnitRef, 35 controlledUnitRef, 36 supportUnitRef, 37 wreckedPartShipUnitRef, 38 dummyForRoundScore, 39 dummyForPlayerStat, 40 dummyForFootballStat, 41 realNick, 42 squadronId, 43 forceLockTarget u16, 44 cachedIsAutoSquad, 45 nickFrame, 46 missionSupportUnitRef, 47 missionSupportUnitEnabled, 48 rageTokens u16, 50 numFreeSpareUsed, **51 new in 2.63, no name** (32 bits, 0 in the samples; 40,180 records).
+
+##### Kind 12 `dummyVarForEvents` (partly decoded here) [layout verified on 4,864 records of 3 battles; meaning unknown]
+- One kind 12 object per aircraft (extended uid = the aircraft entity); tanks have none in these battles.
+- Wire: `u8` n, n x `u32` (little-endian: bits 0-6 a small value, bits 7 and up a slot index), then 128 bits. Size is always 136 + 32 n bits.
+- The full state has n = 163 with slots 0 to 162 in order (177 of 177 full states, same n on every aircraft type, props and jets). An update lists only the changed slots.
+- Value: 0 (31,050), 1 (2,536), 2 to 9 (470). Slots that change most: 0, 1 (toggle 0/1 several times a second on player aircraft; not on AI aircraft in sim), 5-9, 40-44, 73, 89-95, 105, 106, 147.
+- The 128-bit tail is 0 in 70% of records; else it holds small per-byte values (for example `00000000 4000 4400 ...`, `01000000 ...`).
+
+##### Still raw
+- 0:93 (2.63, no name): u8 n + 64 n bits.
+- 1:148 ship `dummyVarForPatches`: u8/varint n + 129 n bits (plus 8 to 32 extra bits in some); fields unknown.
+- 13:2 `dummyVarForEmitters`: 32 bits when empty, else 32 + 177 n bits (+56 in some); the coder is virtual per emitter class.
+- 1:137 tank `dummyVarForWeaponCooldown`: reads in 2.61, but raw in part of the records (sizes 32 + 96 n still fit u32 n, n x 96 bits).
+- 6:6 `dummyVarForModules`: 2.61 form is bit, bit, [5 x u32] (2 or 162 bits); 2.63 has one more bit (3 or 163 bits). The 2.61 reader fails on all 2.63 records (3,532 + 27,634).
+- 11:7 `dummyForBombingEvent`: always 40 zero bits. 11:8 `customState`: varint length + BLK + 7 bits fits most; 954 of 2,560 fail in 2.63 ground.
+- 14:51 (2.63, no name).
+
 ### 2.4c Other MPI messages
 
 Sample: 20 server replays of game 2.59
