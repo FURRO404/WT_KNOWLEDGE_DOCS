@@ -2003,25 +2003,23 @@ stream (same bytes as 0xF0C2 field 3; format under "Hit result fields").
 
 Checked on 78 battles of game 2.63 (2026-12).
 
-**0xF056 `TextCriticalHitReport`, 0xF157 (no name).** Global 2. The damage
-lines of the battle log. Field 1 `uint16` victim object id (uid, `| 0x800`
-for a ground unit), field 2 `uint32` player slot of the attacker, field 3 the
-attacker's vehicle (string). The string matches the vehicle of that slot in
-660 of 660. A 0xF0E9 of that attacker hits that victim at the same time in
-562 of 564. [verified]
+**0xF056 `TextCriticalHitReport`, 0xF157 `TextSevereDamageReport`.** Global
+2. The damage lines of the battle log. Field 1 `uint16` victim object id (uid,
+`| 0x800` for a ground unit), field 2 `uint32` player slot of the attacker,
+field 3 the attacker's vehicle (string). A 0xF0E9 of that attacker hits that
+victim at the same time in 562 of 564. [verified, client handler and data]
 
-- 0xF056: field 4 `uint16` attacker object id or `0xFFFF`, field 5 `uint8`
-  (1 when field 4 is `0xFFFF`), field 6 `uint8` 0 or 3.
-- 0xF157: field 4 `uint16` attacker object id, field 5 `uint8` 0 or 3. All
-  164 victims are aircraft, so it is probably "severely damaged". [probable]
-- The last byte 3 is probably "set afire". [probable]
+- 0xF056: field 4 `uint16` attacker object id or `0xFFFF`, field 5 bool (1 =
+  set afire, 0 = critical hit; 1 goes with `0xFFFF`), field 6 `uint8`
+  attacker unit type (0 aircraft, 3 tank, 5 ship).
+- 0xF157 (severe damage): field 4 attacker object id, field 5 the attacker
+  unit type. Victims are aircraft and ships.
 
 **0xF078 `TextStreak`.** Global 2. Every award, at the time it happens. Field
 1 `uint32` player slot, field 2 award name (string, `hidden_*` ones
-included), field 3 `uint32` stage, fields 4 and 5 two `uint32` rewards
-(probably Silver Lions and research points). The results block holds no award
-list. `first_blood` came within 1 s of the first 0xF04B in 75 of 78.
-[verified layout; probable reward meaning]
+included), field 3 `uint32` stage, field 4 Silver Lions, field 5 research
+points. There is no score field. The results block holds no award list.
+[verified in the client handler]
 
 **0xF0A6 `UnitArtilleryShootingAtPos`.** Object kind 1 (the artillery unit).
 Field 1 target position (3 × `float`), field 2 `uint32` (probably a seed),
@@ -2177,8 +2175,9 @@ class bits of 2.63 on 1,782 messages, 2026-12]
 - Kind 4, lifetime 2 s: sent again every 2.0 s while the mark stays. Field 6
   is the enemy team, which sees the mark. In 2.59, 127 of 178 series started at
   most 1 s after a 0xF037 `UnitDetected` for the unit; in 2.63, 5 of 30.
-- Kind 7, lifetime 4 s: field 10 is an enemy of the marked unit, mostly an
-  aircraft. Rare (16). The meaning is not known.
+- Kind 7, lifetime 4 s: a hit on a unit that still has spawn protection. Field
+  10 is the shooter, the only one who sees it. At most one per 0.5 s per unit.
+  Field 4 is the marked unit's type (3 tank, 5 ship). [verified in the sender]
 
 **0xF142 `TargetDesignationMark`.** Global 2. Field 1 world position, field 2
 `uint32` is the player slot of the player who set the mark (36 of 42 marks lay
@@ -2264,6 +2263,9 @@ after the normal, MSB first. It has no second direction. [2026-12]
 | 99– | LEB128, 1 or 2 bytes | projectile props id, as in 0xF15F |
 | next 8 | `int8` × π/127 | angle from the shell props, meaning not known |
 | last 8 | `int8` × π/127 | second angle, meaning not known |
+
+The two angles are constant per shell (props record). Only (0°, 40°), (40°,
+40°) and (0°, 0°) occur; the BLK parameter is not known.
 
 **Hit result fields.** [verified in the data, 17,700 hits from recorded ground battles of game
 2.61, 2026-11]
