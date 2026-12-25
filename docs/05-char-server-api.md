@@ -9,11 +9,12 @@ on a throwaway account, clients that use these requests in production, the
 datamine (v2.57.x), the retail `aces` binary, and the public DagorEngine
 `yuplay2auth` login library.
 
-The document has three parts:
+The document has four parts:
 
 * Section 1: how to mint a token for your own account.
 * Sections 2 and 3: requests that only get data.
 * Section 4: actions that change the account state.
+* Section 7: an index of every action name that the client holds.
 
 The `char` server holds the account profile, the economy, and the clan data.
 Each item has a tag:
@@ -673,7 +674,7 @@ client scripts and are not verified. [unverified unless marked]
 | `cln_ww_get_logs` | shard id | `INVALID_SHARD_ID_PROVIDED` [verified] |
 | `cln_find_users_by_nick_prefix` | `prefix` | `NO_DATA_RECEIVED` [verified] |
 | `cln_get_events_leaderboard` | the event name | an empty list for `clan_battles_2_m` and `clan_battles_2_e`. The global leaderboard modes have no squadron battle mode. [verified, 2026-12] The call needs the headers `event`, `sortField`, `start`, `count`, `inverse`, `clan`, `version`, `targetPlatformFilter` and `tournamentMode`. `tournamentMode` takes the text `TM_NONE` (a number gives `INVALID_TOURNAMENT_MODE`). `sortField` `rating` is valid (an empty or unknown name gives `INVALID_FIELD_NAME`). With `clan=true`, `clan_battles_1_e` and `clan_battles_2_e` give no rows (`endOfList` true, `superiorityBattlesThreshold` 10), also in the self-row form (`start=-1`, `count=-1`, `clanId`). [verified, 2026-12] |
-| `ano_get_leaderboard_json`, `cln_get_leaderboard_json`, `cln_clans_list_get_short_info` | not known | not tried |
+| `ano_get_leaderboard_json`, `cln_get_leaderboard_json`, `cln_clans_list_get_short_info` | sections 7.7 and 7.9 | not tried |
 
 These answer `BAD_ACTION` on the production cluster: `cln_details`,
 `cln_legacy_get_userdata`, `cln_get_userstat`, `cln_get_ugc_items_info`.
@@ -973,7 +974,8 @@ Actions with arguments from the scripts only, not sent: [source]
 | `cln_management_personal_unlocks` | `mode` (`accept` or `decline`), `unlockName` | accepts or declines a battle task |
 
 The client binary names many more write actions (vehicle buys, crew, repairs,
-research, saves, clan management). Their arguments are not described here.
+research, saves, clan management). Section 7 lists them all, with the arguments
+that the scripts show.
 `cln_save_attachables` and `cln_save_decals` save the mounted list only.
 `cln_update` needs an economy-delta body whose layout is not known.
 
@@ -1029,5 +1031,258 @@ Login codes: see section 1.5.
 * The leaderboard page cap (100 or 200 rows).
 * Whether `cln_clan_get` needs the platform headers, and whether a `clanTag`
   header works.
-* The arguments of the reads in section 3.9.
+* The arguments of the reads in section 3.9, and of the actions marked "name
+  only" in section 7.
 * The body of `cln_userstat_grant_rewards` and of `cln_update`.
+
+---
+
+## 7. Action index
+
+This section lists every `char` action name found in the 2.63 client: the
+Linux client binary and the game scripts of the datamine (2.63.0.47). Together
+they hold 142 names that start with `cln_` or `ano_`, and a few names with other
+prefixes. The server can know more actions than the client names, so this is
+not a list of every action on the server. [source]
+
+How to read the tables:
+
+* "Arguments" come from the game scripts, unless the row points to a section
+  above. They are not tried live. [source]
+* "Name only" means that the name is in the client binary and no script shows
+  the arguments. The purpose is then read from the name. [inferred]
+* `cost` is the price in Silver Lions and `costGold` the price in Golden
+  Eagles.
+* A script write sends its arguments as a FAT block (section 4.1). A script
+  read sends them as headers (section 2.3). "JSON body" means the variant of
+  section 4.6.
+
+The prefix shows the type of caller. [inferred] `cln_` is a client action,
+`ano_` can name another profile or squadron, `cmn_` is common data, `noa_` is a
+call without a login, `adm_` is an operator action and `dev_` is a developer
+action.
+
+### 7.1 Profile, account and storage
+
+| Action | Arguments | Purpose |
+|---|---|---|
+| `ano_get_public_userstat` | section 3.1 | public profile |
+| `ano_get_bin` | section 3.2 | owned cosmetics and hangar state |
+| `ano_get_external_ids` | section 3.9 | linked platform ids |
+| `cln_get_users_terse_info` | section 3.10 | short profile of many users |
+| `cln_get_short_user_info_jwt` | section 3.10 | own profile as a JWT |
+| `cln_get_showcases` | none | own showcase data |
+| `cln_get_partner_executed_unlocks` | none | own partner unlocks |
+| `cln_find_users_by_nick_prefix` | section 3.9 | player search |
+| `cln_find_users_by_external_id_list` | name only | player search by platform id |
+| `cln_details` | section 3.9 | `BAD_ACTION` on production |
+| `cln_get_binary`, `cln_get_binary_explicit` | section 3.9 for the first, name only for the second | profile blob |
+| `cln_get_binary_diff`, `cln_get_binary_diff_explicit` | name only | change of the profile blob |
+| `cln_get_general_blk` | section 3.9 | reads a general storage block |
+| `cln_set_general_blk`, `cln_bulk_set_gblk` | name only | writes one or many general storage blocks |
+| `cln_legacy_get_userdata`, `cln_legacy_put_userdata` | name only | old user data. The read gives `BAD_ACTION` (section 3.9). |
+| `cln_update` | not known | economy delta (section 4.7) |
+| `cln_accept_eula` | name only | accepts the licence |
+| `cln_set_external_id` | name only | links a platform id |
+| `cln_set_starting_info` | `country` (string), `unitType` (int), `unlock` (string, repeated), the crew presets | first choice of a new account |
+| `cln_save_pilot_appearance` | one string for each image type, for example the pilot icon | avatar, frame and background |
+| `cln_save_profile_showcase` | `showcaseType` (string), then the fields of that type, for example `battleHardenedMode`, or `favoriteUnit` and `favoriteUnitDifficulty` | profile showcase |
+| `cln_select_title` | name only | profile title |
+| `cln_steam_achievement_awarded` | name only | reports a Steam achievement |
+| `cln_complaint` | name only | report of a player |
+| `cln_banuser` | name only | ban of a player |
+
+### 7.2 Prices, shop, meta and news
+
+| Action | Arguments | Purpose |
+|---|---|---|
+| `cln_get_price_ex` | section 3.7 | prices and names |
+| `cln_get_entitlements_price_ex` | section 3.9 | prices of entitlements |
+| `cln_get_meta_blk` | section 3.8 | meta block |
+| `cln_get_initial_meta` | section 3.9 | meta block at the start |
+| `cln_get_news_ex` | section 3.9 | news |
+| `cln_buy_entitlement` | name only | buys an entitlement, for example premium time |
+| `cln_buy_entitlement_and_get_reward_for_day` | name only | buys an entitlement and claims a day reward |
+| `cln_upd_entitlements_full` | name only | refreshes the entitlements |
+| `cln_buy_personal_offer` | section 4.7 | buys a personal offer |
+| `cln_exchange_warbonds` | section 4.7 | warbond shop |
+| `cln_convert_exp` | name only | converts research points |
+
+### 7.3 Vehicles, research and weapons
+
+| Action | Arguments | Purpose |
+|---|---|---|
+| `cln_buy_aircraft` | `name`, `cost`, `costGold` | buys a vehicle of any class |
+| `cln_buy_not_researched_clans_unit` | `unit`, `cost`, `costGold` | buys a squadron vehicle before its research ends |
+| `cln_buy_spare_aircrafts` | `aircraft`, `count`, `cost`, `costGold` | buys backup vehicles |
+| `cln_buy_weapon` | `aircraft`, `weapon`, `count`, `cost`, `costGold` | buys a weapon |
+| `cln_buy_modification` | `aircraft`, `modification`, `open` (bool), `count`, `cost`, `costGold` | buys a modification |
+| `cln_buy_all_modification` | `unit`, `forceOpen` (bool), `cost`, `costGold` | buys all modifications of a vehicle |
+| `cln_enable_modifications` | name only | turns modifications on or off |
+| `cln_prepare_aircraft` | `name`, `cost`, `costGold` | repairs one vehicle |
+| `cln_repair_all`, `cln_repair_all_in_slots` | name only | repairs many vehicles |
+| `cln_set_researchable`, `cln_reset_researchable` | name only | sets or clears the current research |
+| `cln_set_research_clan_unit` | `unit`, optional `auto` (bool, spends the stored points) | sets the squadron vehicle research |
+| `cln_flush_clan_exp_to_unit` | none | puts the stored squadron points into the current research |
+| `cln_move_exp_to_unit` | `unit` | moves excess research points to a vehicle |
+| `cln_move_exp_to_module` | `unit`, `mod` | moves excess research points to a modification |
+| `cln_set_dest_rp_unit_type` | `country` (string), `srcType` (int), `destType` (int) | sends research points of tanks to another class, for example helicopters |
+| `cln_set_unit_selected_mrank` | `unit`, `addMrank` (int) | selects the added battle rating rank |
+| `cln_save_weapon_presets` | one block with the vehicle id. It holds one block for each preset id. An empty preset block removes the preset. | custom weapon presets |
+| `cln_save_units_extra_data` | name only | extra data of vehicles |
+| `cln_save_attachables`, `cln_save_decals` | section 4.7 | mounted decorations |
+| `cln_buy_resource` | section 4.7 | buys a skin, decal or decoration |
+
+### 7.4 Crew
+
+| Action | Arguments | Purpose |
+|---|---|---|
+| `cln_buy_slot` | name only | buys a crew slot |
+| `cln_unlock_crew` | `crew` (int), `gold` (bool), `cost`, `costGold` | unlocks a locked crew |
+| `cln_train_aircraft` | name only | trains one crew for a vehicle |
+| `cln_bulk_train_aircraft` | block `batchTrainCrew` with one block `trainCrew` for each pair: `crewId`, `unitName` | trains many crews |
+| `cln_upgrade_crew` | name only | raises crew skills |
+| `cln_specialize_crew` | name only | crew specialization |
+| `cln_purchase_skill_points` | name only | buys crew points |
+
+### 7.5 Items and inventory
+
+| Action | Arguments | Purpose |
+|---|---|---|
+| `cln_buy_item` | `name`, `count`, `cost`, `costGold` | buys an item |
+| `cln_buy_trophy` | section 4.7 | buys a trophy box |
+| `cln_get_items_count_for_limit` | section 3.9 | counts for shop limits |
+| `cln_set_current_booster` | `name` (item uid) | starts a booster |
+| `cln_set_current_wager` | `name` (item uid), `wager` (int) | starts a wager |
+| `cln_set_current_personal_discount` | `name` (item uid) | starts a discount |
+| `cln_apply_spare_item` | `uid`, `unit`, `useItemsCount` (int) | uses universal backups on a vehicle |
+| `cln_upgrade_modification_item` | `uid`, `unit`, `mod` | upgrades a modification with an item |
+| `cln_activate_mod_overdrive_item` | `uid` | starts an overdrive item |
+| `cln_recycle_items` | block `items` with `item` blocks: `itemId` (string), `count` (int, only for items that stack) | recycles items |
+| `cln_consume_inventory_item` | section 4.7 | uses an inventory item |
+| `cln_multi_consume_inventory_item_json` | text body: block `items` with `item` blocks (the item uid and `quantity`) | uses many inventory items |
+| `cln_inventory_purchase_item` | section 4.7 | buys an inventory item |
+| `cln_inventory_exchange_items` | JSON body: `outputitemdefid`, `quantity`, `materials`, optional `permission`. See section 4.7. | crafts or exchanges items |
+| `cln_get_ugc_items_info` | section 3.9 | `BAD_ACTION` on production |
+| `ano_get_wishlist_json` | section 3.3 | public wishlist |
+| `cln_add_to_wish_list` | `type` (`unit`), `unit`, `comment` | adds to the wishlist |
+| `cln_remove_from_wish_list` | `type` (`unit`), `unit` | removes from the wishlist |
+| `cln_set_wishlist_visibility` | name only | who can see the wishlist |
+
+### 7.6 Unlocks and battle tasks
+
+| Action | Arguments | Purpose |
+|---|---|---|
+| `cln_buy_unlock` | section 4.7 | buys an unlock |
+| `cln_manual_reward_unlock` | section 4.7 | opens an unlock by hand |
+| `cln_require_unlock` | section 4.7 | asks for an unlock |
+| `cln_reward_specific_battle_task` | section 4.7 | claims a battle task reward |
+| `cln_reroll_battle_task` | `unlockName` | changes one battle task |
+| `cln_reroll_all_battle_tasks_for_meta` | `unlockName`, `metaTypeName` | changes the special tasks |
+| `cln_management_personal_unlocks` | section 4.7 | accepts or declines a battle task |
+| `cln_userstat_grant_rewards` | section 4.7. The scripts send the JSON body `{unlock, stage}` and the block argument `appid` (int). | claims a challenge reward |
+
+### 7.7 Squadrons
+
+| Action | Arguments | Purpose |
+|---|---|---|
+| `cln_clan_get` | section 3.4 | squadron and roster |
+| `cln_clan_find_by_prefix` | section 3.5 | squadron search |
+| `cln_clan_get_leaderboard` | section 3.6 | squadron leaderboard |
+| `cln_clans_list_get_short_info` | block `body` with one string `clanId` for each squadron | short data of many squadrons |
+| `cln_clan_get_log` | section 3.9. For another squadron the client sends `events` = `create;info`. | squadron log |
+| `cln_clan_create` | `name`, `tag`, `slogan`, `region`, `type`, and `desc` and `announcement` if the type permits them | creates a squadron |
+| `cln_clan_change_info` | `version` (2), and each changed field: `name`, `tag`, `desc`, `slogan`, `announcement`, `region`. The link of these fields to this action is [inferred]. | edits a squadron |
+| `cln_clan_upgrade` | `type`, `tag`, `desc`, `announcement`. The native call adds the squadron id. | changes the squadron type |
+| `cln_clan_members_upgrade` | none. The native call adds the squadron id. | raises the member limit |
+| `cln_clan_set_membership_requirements` | `_id`, block `membership_req`, optional `autoaccept` (bool) | join rules |
+| `cln_clan_membership_request` | name only | asks to join |
+| `ano_clan_accept_membership_request`, `ano_clan_reject_membership_request` | name only | answers a join request |
+| `ano_clan_change_member_role` | name only | role of a member |
+| `ano_clan_dismiss_member` | name only | removes a member |
+| `ano_clan_edit_blacklist` | name only | squadron blacklist |
+| `cln_clan_leave` | name only | leaves the squadron |
+| `cln_clan_disband` | name only | ends the squadron |
+| `cln_clan_sync_profile_and_clan` | name only | aligns the profile with the squadron |
+| `cln_set_clan_best_rewards` | JSON text body `{clanId, bestRewards}` | rewards shown on the squadron page |
+
+### 7.8 Contacts
+
+These actions carry a JSON body. The scripts send them through the contacts
+client, not through the block request of section 4.1. [source]
+
+| Action | Arguments | Purpose |
+|---|---|---|
+| `cln_cs_login` | `game`, optional `operatorName` and `publisher`; headers `token`, `appid` | login to the contacts service |
+| `cln_find_users_by_nick_prefix_json` | section 3.11. A second script sends `maxCount`, `ignoreCase` and `specificAppId`. | player search |
+| `cln_change_single_contact_json` | `{friend: {add: [uid]}}` or `{friend: {remove: [uid]}}` | changes the friend list |
+| `cln_request_for_contact`, `cln_cancel_request_for_contact` | `apprUid`, `groupName` | sends or cancels a friend request |
+| `cln_approve_request_for_contact`, `cln_reject_request_for_contact`, `cln_break_approval_contact` | `requestorUid`, `groupName` | answers a friend request, or ends the approval |
+| `cln_blacklist_request_for_contact`, `cln_remove_from_blacklist_for_contact` | `requestorUid`, `groupName` | blocks or unblocks a player |
+| `cln_get_allowed_to_be_added_to_contacts` | none | reads the option "allow add to contacts" |
+| `cln_set_allowed_to_be_added_to_contacts` | `ata` (bool) | sets that option |
+
+### 7.9 Leaderboards and tournaments
+
+| Action | Arguments | Purpose |
+|---|---|---|
+| `cln_get_leaderboard` | section 3.9 | player leaderboard |
+| `cln_get_events_leaderboard` | section 3.9 | event leaderboard |
+| `cln_get_leaderboard_json` | JSON: `gameMode`, `table`, `start`, `count`, `category`, `platformFilter`, `valueType`, `resolveNick`; header `appId` | custom leaderboard, for example World War |
+| `ano_get_leaderboard_json` | the same, with the header `userId` | the row of one user or squadron |
+| `cln_leaderboard_team_get` | `table`, `index` (contacts client) | team leaderboard |
+| `cln_subscribe_tournament` | `eventName` | joins a tournament |
+
+### 7.10 World War
+
+The scripts send the army orders through a World War request function. The
+native code can add more fields, for example the operation id. [inferred]
+
+| Action | Arguments | Purpose |
+|---|---|---|
+| `cln_ww_global_status` | none | state of all operations and maps |
+| `cln_ww_global_status_short` | optional `clanId`, `operationId` | short state |
+| `cln_ww_queue_status` | none | state of the operation queue |
+| `cln_ww_get_operation` | section 3.9 | one operation |
+| `cln_ww_get_logs` | section 3.9 | operation log |
+| `cln_ww_autoselect_operation` | `country`, `clusters`, optional `squadMembers` (uids with `;`) | finds an operation |
+| `cln_clan_register_ww_army_group` | `mapName`, `country`, `clusters` | puts the squadron in the operation queue |
+| `cln_clan_unregister_ww_army_group` | `mapName` | removes it from the queue |
+| `cln_ww_move_army_to` | army: `moveType`, `army`, `targetCellIdx`, optional `targetAirfieldIdx`, `appendToPath`, `targetName`. Aircraft from an airfield: `targetCellIdx`, `airfield`, `side`, `country`, `armyGroupIdx`, `unitName<i>`, `unitCount<i>`, `unitWeapon<i>`, optional `targetName`. | moves an army |
+| `cln_ww_move_armies_to` | `army<i>`, `targetCellIdx<i>`, optional `appendToPath`, `targetName` | moves many armies |
+| `cln_ww_stop_armies`, `cln_ww_entrench_armies` | `army<i>` | stops or entrenches armies |
+| `cln_ww_emplace_reinforcement` | `cellIdx` (int), `name` | places a reinforcement |
+| `cln_ww_artillery_strike` | `army`, `point` (`x,y`), `radius` (string), `forcedTargetArmyName` | artillery fire |
+| `cln_ww_load_transport` | `transportName`, `armyName` | loads an army |
+| `cln_ww_unload_transport` | `transportName`, `armyName`, `cellIdx` (int) | unloads an army |
+
+### 7.11 Telemetry, common, operator and developer actions
+
+| Action | Arguments | Purpose |
+|---|---|---|
+| `cln_bq_put_batch_json` | JSON list of events; headers `appid`, `token` | sends client statistics |
+| `noa_bigquery_client_noauth` | the same, with an empty token | the same before the login |
+| `cln_crash`, `noa_crash`, `noa_crash_nologin` | name only | crash reports |
+| `cmn_get_config_bin` | `configname`, for example `ww_rewards` | reads a server configuration |
+| `cmn_get_bin` | name only | reads common data |
+| `adm_banuser`, `adm_clan_disband`, `adm_presence_check_in` | name only | operator actions |
+| `dev_hack` | `what` (`addItem`), `item`, `howmuch` (int) | developer command in the debug scripts |
+
+### 7.12 Service actions without a prefix
+
+The scripts also name actions of the services behind the proxies:
+
+* userstat: `GetStats`, `GetUnlocks`, `GetUserStatDescList`, `GetTablesInfo`
+  (section 3.10)
+* contacts: `GetContacts` with `groups`, sent as a JSON-RPC call
+
+### 7.13 Names that the 2.63 client does not hold
+
+These names are in older client binaries (2.61 or before) and not in the 2.63
+binary or scripts. The server can still answer them. [source]
+
+* `cln_buy_all_weapons`
+* `cln_get_events_winners` (section 3.9)
+* `cln_get_userstat` (`BAD_ACTION`, section 3.9)
+* `cln_mail_subscription`
+* `cmn_change_nick_ex`
