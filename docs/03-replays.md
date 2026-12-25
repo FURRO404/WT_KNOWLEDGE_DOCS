@@ -1969,6 +1969,50 @@ message 0xF058. Field 1 (`uint16`) is the killer uid: equal to the
 stream (same bytes as 0xF0C2 field 3; format under "Hit result fields").
 [verified, 2026-10; format 2026-11]
 
+#### Battle log, artillery and turret damage
+
+Checked on 78 battles of game 2.63 (2026-12).
+
+**0xF056 `TextCriticalHitReport`, 0xF157 (no name).** Global 2. The damage
+lines of the battle log. Field 1 `uint16` victim object id (uid, `| 0x800`
+for a ground unit), field 2 `uint32` player slot of the attacker, field 3 the
+attacker's vehicle (string). The string matches the vehicle of that slot in
+660 of 660. A 0xF0E9 of that attacker hits that victim at the same time in
+562 of 564. [verified]
+
+- 0xF056: field 4 `uint16` attacker object id or `0xFFFF`, field 5 `uint8`
+  (1 when field 4 is `0xFFFF`), field 6 `uint8` 0 or 3.
+- 0xF157: field 4 `uint16` attacker object id, field 5 `uint8` 0 or 3. All
+  164 victims are aircraft, so it is probably "severely damaged". [probable]
+- The last byte 3 is probably "set afire". [probable]
+
+**0xF078 `TextStreak`.** Global 2. Every award, at the time it happens. Field
+1 `uint32` player slot, field 2 award name (string, `hidden_*` ones
+included), field 3 `uint32` stage, fields 4 and 5 two `uint32` rewards
+(probably Silver Lions and research points). The results block holds no award
+list. `first_blood` came within 1 s of the first 0xF04B in 75 of 78.
+[verified layout; probable reward meaning]
+
+**0xF0A6 `UnitArtilleryShootingAtPos`.** Object kind 1 (the artillery unit).
+Field 1 target position (3 × `float`), field 2 `uint32` (probably a seed),
+field 3 `float` battle time of the call, field 4 `uint64` user id of the
+caller (matches the results block in 140 of 140). Ranging shots (0xD08E kind
+8) follow 6 to 8 s later near the position. [verified]
+
+**0xF09C `EconUpdateWeapon`.** Global 7. Field 1 `uint64` user id (57 of 57
+in the results block), field 2 vehicle (string), field 3 weapon preset
+(string), field 4 `uint32`, always `0xFFFFFFFF`. When the game sends it is not
+known. [verified layout]
+
+**0xF026 `TurretYawImmobile`, 0xF027 `TurretPitchImmobile`.** Object kind 1.
+Field 1 `uint32` weapon index, field 2 `float` (probably the angle where the
+gun stuck, in degrees), field 3 bit (1 in all but one). 32 of 34 came with a
+hit on the unit. It marks a broken turret drive. [verified name and hit link]
+
+**0xD01F `PlayFlakExplosionVisual`.** Global 2. Field 1 position, field 2
+`float` 0.9 to 1.1 (probably a size), field 3 `uint32` effect kind (9 or
+397). These are flak bursts. Only 10 of 1,868 match a 0xD08E.
+
 #### Effects and world
 
 **0xD08E `PlayExplosionVisual`.** Object kind 11. Field 1 `uint32` effect
