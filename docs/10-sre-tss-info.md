@@ -813,10 +813,29 @@ the odd start month.
 | 2026-V | 14.7 | 12.0 | 11.0 | 10.0 | 9.0 | 8.0 | 7.0 | 6.0 | 5.0 |
 | 2026-VI | 14.7 | 12.0 | 10.7 | 9.7 | 8.7 | 7.3 | 6.3 | 5.7 | 4.7 |
 
-Seasons I, III and V use one list of steps, and seasons II, IV and VI use the
-other list. Only the cap of week 1 changes, with the top BR of the game. If the
-pattern holds, 2027-I uses the list of season V, with steps on Fridays (Jan 8,
-15, 22, 29, Feb 5, 12, 19, 26). [inferred, not posted as of 2026-12-27]
+From week 2, seasons I, III and V use one list of steps, and seasons II, IV and
+VI use the other list.
+
+**Week 1 does not follow the lists.** Major updates raise the top BR of the game,
+and the week 1 cap follows it, sometimes one or more seasons late:
+
+| Season | Top BR in the game at the start | Week 1 cap |
+|---|---:|---:|
+| 2026-I | 14.3 | 14.3 |
+| 2026-II | 14.7 | 14.3 |
+| 2026-III | 14.7 | 14.3 |
+| 2026-IV | 14.7 | 14.7 |
+| 2026-V | 14.7 | 14.7 |
+| 2026-VI | 15.0 | 14.7 |
+
+The top BR is the highest `economicRankHistorical` in `wpcost.blkx` (all are
+aircraft), as `rank / 3 + 1`. It was 15.0 on 2026-12-15 and 15.3 on 2026-12-25
+(2.63). [datamine] So the week 1 cap of 2027-I is not known: 14.7, 15.0 and 15.3
+are all possible.
+
+If the lists hold, weeks 2 to 9 of 2027-I are 12.0, 11.0, 10.0, 9.0, 8.0, 7.0,
+6.0 and 5.0, with steps on Fridays (Jan 8, 15, 22, 29, Feb 5, 12, 19, 26). A
+major update can also change the lists. [inferred, not posted as of 2026-12-27]
 
 ### 9.7 Vehicles per player and mission modes [verified, 300 server replays, 2026-11]
 
