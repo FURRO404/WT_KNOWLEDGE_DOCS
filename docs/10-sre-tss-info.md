@@ -114,6 +114,19 @@ detail reply gives the full file name in `icon_name`. [verified]
 `https://tss.warthunder.com/index.php?action=tournament&id={id}`. The page is a
 JavaScript shell. The HTML holds no tournament data. [verified]
 
+Changes seen on 2026-12-27, with one tournament live: [verified]
+
+- `status` and `active` are JSON numbers, not strings. Accept both forms.
+- The live tournament had list `status` 1 and `active` 1, and the detail had
+  `tournamentStatus` `live`, `status_live` "" and `status_bracket` null. All
+  other rows had `active` 0. `get_about_info` still gave `active` 0 for the
+  live tournament.
+- 30 minutes after the start, `dateEndTournament` was still the placeholder
+  (start + 86400).
+- A list row also has `nameRU`, `groupType`, `tournamentBracket`,
+  `type_access`, `ticket_access`, `countAllKeyAccess`, `teamInGroup`, `teamID`
+  and `user_tournament`. Their meaning was not tested.
+
 ## 3. Lifecycle and times
 
 | Phase | List `status` | Detail `tournamentStatus` / style | `status_registration` |
@@ -289,6 +302,20 @@ timeInviteGroup}`, `allRewards` and `missions`. [verified]
 - **Final placings.** `POST action=GetStatsTournamentShort&tournamentID={id}`
   gives `readyTopTeamsTournament[] {realName, place, userID, role, FRAG, DEATH,
   ...}`. [verified]
+- `tournamentInfoAll` gives `data.matchResults["{matchId}"]`, a list of
+  lists of rows `{nick, teamName, userID, values {FRAG, DEATH, EXP_ASSIST,
+  EXP_CAPTURE_ZONE, EXP_CRITICAL_HIT, EXP_HIT}}`. It works while the
+  tournament runs. It is a source of player statistics with no replay. It has
+  no vehicle. [verified 2026-12-27]
+- `GetStatsTournamentShort` gives `allUserStats[]` (all players, `place` 0)
+  and an empty `readyTopTeamsTournament` while the tournament runs. In finished
+  tournaments `FRAG` and `DEATH` are fractions, so they are probably means per
+  battle. [verified values, inferred meaning]
+- Old tournaments stay readable. `DetailTournament` answered for id 3000
+  (January 2018) and `GetStatsTournamentShort` for id 10000 (September 2019).
+  Id 100 gave an empty reply. [verified 2026-12-27]
+- `GetArrayBracketData` answers `Tournament is not found` for a Swiss
+  tournament. [verified 2026-12-27]
 - No call gives a per-match result time. `dateEndTournament` (after the end) is
   the only real completion time. [verified]
 
@@ -628,14 +655,17 @@ tournaments and random battles, with the server region and a status of
 | `GetRegion`, `GetAllCountry`, `saveRegionUser` | POST | | Needs login. The profile country, not the server cluster. |
 | `addNewTeam`, `joinToTeam`, `liveTeam`, `disbandTeam`, `delUserTeam`, `confarmationTeam`, `confarmationTeamRevert` | POST | | Team write actions. Not probed. |
 
+- The site JavaScript redirects (301) from `static-tss.warthunder.com/js/` to
+  `tss.warthunder.com/js/`. It also names
+  `GetArrayMissionTournamentAndTestBattle`, which needs `tournamentID`,
+  `teamID` and `userID`. The `league_seasons` page showed only template
+  placeholder text. [verified 2026-12-27]
 - There is no news, folder or series call. `folderID` was "" everywhere.
   League pages are separate `index.php?action=league_*` routes. [verified]
 
 ## 8. Open questions
 
-- The values of `status`, `active`, `tournamentStatus`, `status_live` and
-  `status_confirmation` while a tournament runs. No tournament was live during
-  the research.
+- The value of `status_confirmation` while a tournament runs.
 - Whether the server moves the placeholder `dateEndTournament` while a
   tournament runs. If it does not, the rule in section 3 gives `past` at
   start + 24 h, also for a tournament that runs longer. Until this is known,
