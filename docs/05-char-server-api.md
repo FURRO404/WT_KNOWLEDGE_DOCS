@@ -22,6 +22,9 @@ Each item has a tag:
 * [verified]: seen working in a client or in recorded answers.
 * [source]: read from the client code or the DagorEngine source, not tried live.
 * [unverified]: reported or inferred, not proven.
+* [documented]: from the public Gaijin Application Platform (GAP) docs, not
+  tried with a War Thunder token.
+  https://gaijinentertainment.github.io/gaijin-application-platform/
 
 All ids, nicks and tokens in the examples are placeholders.
 
@@ -178,19 +181,49 @@ The JWT has three base64url segments. The header is
                   sso_allowed_post,..."
     auth       = login
     lng, cntry = language, country
-    fac, loc, slt = opaque values
-    iss, kid   = issuer and key id
+    slt        = random salt
+    fac        = sha256(factor + slt). The factor is the device id of the login.
+    loc        = sha256(location of the login IP address + slt)
+    iss, kid   = issuer ("1" is the Gaijin login service) and key id
+
+The meanings of `slt`, `fac`, `loc` and `iss` are [documented]. Other claims
+that a Gaijin JWT can hold: [documented]
+
+    rat        = time of the last refresh. Only in a refreshed token.
+    rev        = token revision. An administrator raises the revision of the
+                 account to revoke all older tokens.
+    aud        = the one application id that accepts the token
+    fip        = the IP networks (CIDR) that can use the token
+    links      = linked platform ids, for example steam_id, psn_id, live_xuid
+    svc        = "1" for a service account
 
 A reader can decode the payload to get `uid` and `exp` without the key. The
 client does not verify the signature. The `char` server verifies it.
+
+The public keys are open to all, with no login: [verified 2026-12]
+
+* `GET https://login.gaijin.net/proxy/api/keys`: all keys, in JWKS format.
+* `GET https://login.gaijin.net/proxy/api/key/<kid>`: one key, in PEM format.
+
+A server that receives a JWT from a user must verify the signature with the
+key for `kid`, then `iss` and `exp`.
 
 ### 1.7 Lifetime and renewal
 
 * The JWT of an account without 2FA lives 30 days. [verified]
 * The JWT of an account with 2FA lives about 24 hours. For a long-lived token,
   use an account without 2FA. [verified]
-* No refresh request for the JWT is known. To renew it, log in again before
-  `exp`. Keep a margin, for example one minute to one hour. [verified]
+* To renew the JWT, log in again before `exp`. Keep a margin, for example one
+  minute to one hour. [verified]
+* A refresh request also works, and it needs no password:
+  `POST https://login.gaijin.net/api/permissions/refreshJwt` with the JSON body
+  `{"jwt":"<jwt>"}`. The answer is `{"status":"OK","jwt":"<new>"}`. The new
+  token lives 30 days from the refresh. `iat` does not change, and a `rat`
+  claim holds the refresh time. The `char` server accepts the new token, and it
+  still accepts the old one. [verified 2026-12, one account without 2FA, with a
+  token that was not expired]
+* The docs say that the refresh also updates `nick` and `tgs`, and that it
+  accepts an expired token. [documented]
 * A `GET /json` read answers the JSON errors `TOKEN_EXPIRED` or
   `INVALID_TOKEN` when it rejects the token (section 2.5). Treat these two
   codes as the signal to log in again. [verified]
@@ -199,7 +232,35 @@ client does not verify the signature. The `char` server verifies it.
   field `token`) at a separate token-login URL. That URL is not in the public
   source. [source]
 
-### 1.8 Login limits (IP ban)
+### 1.8 Login in the browser, without the password [documented]
+
+A program can let the user log in on the Gaijin page and then receive the
+result. The program never sees the password. The host is `login.gaijin.net`.
+
+1. `POST /proxy/api/gameSession/getGsid`. All fields are optional: `factor`
+   (needed to get a JWT), `gapp_id`, `public_key`, `fixed_ip`, `meta`. The
+   answer holds `gsid`. The session lives 2 minutes. Each poll extends it, to
+   20 minutes at most.
+2. Open `https://login.gaijin.net/?gsid=<gsid>` in the browser.
+3. `POST /proxy/api/gameSession/getGsidResult` with `gsid`. The server holds
+   the request for up to 30 s. On `RETRY`, wait `delay` seconds and poll again.
+   On `OK`, the answer holds the fields of section 1.3.
+4. `POST /proxy/api/gameSession/closeGsid` with `gsid` and `status`
+   (`Success` or `Error`).
+
+The poll must come from the IP address that made the session. If the first
+request sent a `public_key` (RSA, base64), the later requests carry a
+`Request-Sign` header (RSA SHA-256 of the body) and the IP is not checked.
+
+### 1.9 OAuth 2.0 / OpenID Connect
+
+`login.gaijin.net` is also an OpenID Connect provider (authorization code
+flow). The configuration is public at `/.well-known/openid-configuration`.
+[verified 2026-12] A site needs a `client_id` and a `client_secret` from
+Gaijin. The scopes are `openid`, `email`, `profile`, `offline_access` and
+`trust`. The `sub` claim is the user id. [documented]
+
+### 1.10 Login limits (IP ban)
 
 Many logins from one IP address likely cause an IP ban (not proven). Observed
 case: a login about every 2 s for some days. After that, each login from that
@@ -1021,6 +1082,10 @@ Login codes: see section 1.5.
 
 ## 6. Open questions
 
+* Whether `refreshJwt` (section 1.7) accepts an expired token, how often a token
+  can be refreshed, and the new life for an account with 2FA.
+* Whether the browser login (section 1.8) accepts the War Thunder app id, and
+  the life of the token that it returns.
 * The two-step login (section 1.4) is from the source only. The meaning of
   `hasWTR` is not known.
 * The URL of the session-token login, and whether a third-party client can use
