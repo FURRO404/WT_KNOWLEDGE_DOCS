@@ -802,10 +802,40 @@ time 00:00 UTC after the end. [verified, seasons 1 to 63]
 From season 4: `id = 4 + 6 * (year - 2017) + (month - 1) / 2`, where `month` is
 the odd start month.
 
-**Posted max BR per week in 2026** (from the forum post of each season):
+**The BR pattern.** From week 2, two fixed lists alternate. All seasons with a
+known post from 2025-IV to 2026-VI follow this rule:
+
+| Season number | Week 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | last days |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| I, III, V | top | 12.0 | 11.0 | 10.0 | 9.0 | 8.0 | 7.0 | 6.0 | 5.0 |
+| II, IV, VI | top | 12.0 | 10.7 | 9.7 | 8.7 | 7.3 | 6.3 | 5.7 | 4.7 |
+
+- **The cap uses the ground battle BR.** For aircraft and helicopters this is
+  `economicRankTankHistorical` in `wpcost.blkx`, if the vehicle has it, else
+  `economicRankHistorical`. BR = rank / 3 + 1.
+- **Week 1 has no real limit.** The posted number follows the top aircraft BR of
+  air battles, sometimes one step late. The top ground battle BR was lower in
+  every 2026 season: 13.0 until 2.57, 14.0 in 2.61, 14.3 in 2.63 (2026-12-25).
+- **Check against the game.** The vehicles of the 2026 battles agree with the
+  posted cap of each week from week 2, with two late changes: 2026-I began at the
+  old cap, and its last step came on Feb 26, not Feb 24. [verified 2026-12-27]
+
+All schedule posts that were found, from the English and Russian official forums
+and their archived copies:
 
 | Season | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | last days |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2023-V | 12.0 | 11.0 | 10.3 | 9.3 | 8.3 | 7.3 | 6.7 | 5.7 | 4.7 |
+| 2023-VI | 12.3 | 11.0 | 10.3 | 9.7 | 8.7 | 7.7 | 6.3 | 5.3 | 4.3 |
+| 2024-I | 12.3 | 11.0 | ? | ? | ? | ? | ? | ? | ? |
+| 2024-II | 12.7 | 11.3 | 10.3 | 9.3 | 8.3 | 7.3 | 6.3 | 5.3 | 4.3 |
+| 2024-III | 12.7 | 11.7 | 10.7 | 9.7 | 8.7 | 7.7 | 6.7 | 5.7 | 4.7 |
+| 2024-IV | 13.0 | 11.3 | 10.3 | 9.3 | 8.3 | 7.3 | 6.3 | 5.3 | 4.3 |
+| 2024-VI | 13.7 | 12.0 | ? | ? | ? | ? | ? | ? | ? |
+| 2025-I | 12.7 | 11.7 | 10.7 | 9.7 | 8.7 | 7.7 | 6.7 | 5.7 | 4.7 |
+| 2025-II | 13.7 | 12.0 | 10.7 | 10.0 | 9.0 | 8.3 | 7.3 | 6.3 | 5.7 |
+| 2025-IV | 14.0 | 12.0 | 10.7 | 9.7 | 8.7 | 7.3 | 6.3 | 5.7 | 4.7 |
+| 2025-V | 14.0 | 12.0 | 11.0 | 10.0 | 9.0 | 8.0 | 7.0 | 6.0 | 5.0 |
 | 2026-I | 14.3 | 12.0 | 11.0 | 10.0 | 9.0 | 8.0 | 7.0 | 6.0 | 5.0 |
 | 2026-II | 14.3 | 12.0 | 10.7 | 9.7 | 8.7 | 7.3 | 6.3 | 5.7 | 4.7 |
 | 2026-III | 14.3 | 12.0 | 11.0 | 10.0 | 9.0 | 8.0 | 7.0 | 6.0 | 5.0 |
@@ -813,29 +843,16 @@ the odd start month.
 | 2026-V | 14.7 | 12.0 | 11.0 | 10.0 | 9.0 | 8.0 | 7.0 | 6.0 | 5.0 |
 | 2026-VI | 14.7 | 12.0 | 10.7 | 9.7 | 8.7 | 7.3 | 6.3 | 5.7 | 4.7 |
 
-From week 2, seasons I, III and V use one list of steps, and seasons II, IV and
-VI use the other list.
+No post was found for 2023-IV, 2024-V, 2025-III and 2025-VI. The 2025-I post was
+possibly out of date: a player said that its 12.7 was wrong.
 
-**Week 1 does not follow the lists.** Major updates raise the top BR of the game,
-and the week 1 cap follows it, sometimes one or more seasons late:
+**Step days.** Week 1 is usually 7 days, so each step falls on the weekday of the
+1st. Exceptions: a season that starts on a Sunday has 8 days (2026-II, 2026-VI),
+and two posts in 2025 had 6 days (2025-II and 2025-IV).
 
-| Season | Top BR in the game at the start | Week 1 cap |
-|---|---:|---:|
-| 2026-I | 14.3 | 14.3 |
-| 2026-II | 14.7 | 14.3 |
-| 2026-III | 14.7 | 14.3 |
-| 2026-IV | 14.7 | 14.7 |
-| 2026-V | 14.7 | 14.7 |
-| 2026-VI | 15.0 | 14.7 |
-
-The top BR is the highest `economicRankHistorical` in `wpcost.blkx` (all are
-aircraft), as `rank / 3 + 1`. It was 15.0 on 2026-12-15 and 15.3 on 2026-12-25
-(2.63). [datamine] So the week 1 cap of 2027-I is not known: 14.7, 15.0 and 15.3
-are all possible.
-
-If the lists hold, weeks 2 to 9 of 2027-I are 12.0, 11.0, 10.0, 9.0, 8.0, 7.0,
-6.0 and 5.0, with steps on Fridays (Jan 8, 15, 22, 29, Feb 5, 12, 19, 26). A
-major update can also change the lists. [inferred, not posted as of 2026-12-27]
+**2027-I** starts on a Friday. If the pattern holds, the steps are Jan 8 (12.0),
+Jan 15 (11.0), Jan 22 (10.0), Jan 29 (9.0), Feb 5 (8.0), Feb 12 (7.0), Feb 19
+(6.0) and Feb 26 (5.0). [inferred, not posted as of 2026-12-27]
 
 ### 9.7 Vehicles per player and mission modes [verified, 300 server replays, 2026-11]
 
@@ -869,6 +886,8 @@ list only while its slot is open. Any logged-in account can read it.
   week.
 - **Slot times.** `endTime` was 07:00 UTC of the same day, and `startTime` was
   01:00 UTC of the next day. The US slot is thus 01:00 to 07:00 UTC.
+  The Russian schedule post gives both daily slots: 01:00 to 07:00 UTC and 14:00
+  to 22:00 UTC. The second slot was not read from the game.
 - This read shows a cap change in the game itself, with no need for the forum
   post. It does not show the caps of later weeks.
 - **Matchmaking.** `balancerMode` is `elo`. `minEloRange` 200, `maxEloRange`
