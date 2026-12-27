@@ -583,6 +583,11 @@ on the fields: [verified]
   with `astat` and `transactions`. Page 2000 still answers.
 * `https://warthunder.com/en/community/claninfo/<name>` is public HTML: each
   member's nick, rating as a whole number, activity, role and join date.
+* The Internet Archive has about 490 days of copies of the page
+  `/community/clansleaderboard` (2014 to 2026), but the page loads its rows with
+  a script. The tested copies (2014, 2015, 2016, 2019 and 2026) hold no
+  leaderboard rows, and no copy of the JSON address was found. It has copies of
+  many `claninfo` pages. [verified, 2026-12]
 * The player profile pages answer 403 with a Cloudflare challenge.
 * How fast the web leaderboard follows the `char` leaderboard after a battle
   is not measured.
@@ -627,7 +632,11 @@ exactly 100 ids of 63 bits.
 
 `cln_clan_get` and each row of `cln_clan_get_leaderboard` also hold the season
 awards of the squadron. Thus 10 leaderboard calls of 200 rows give the past
-places of the top 2000 squadrons.
+award tiers of the current top 2000 squadrons. The log holds no rating and no
+exact place below 3. Old seasons are not complete, because squadrons that
+disbanded or fell out of the top 2000 are missing. Of the 100 awards of each
+season, such a read found 90 for season 62, 66 for season 59, 43 for season 50,
+21 for season 30 and 8 for season 1.
 
 | Field | Meaning |
 |---|---|
@@ -686,7 +695,7 @@ Headers: [verified]
 | `sortField` | string | the `astat` column to sort by |
 | `start` | int | zero-based offset |
 | `count` | int | rows per page |
-| `seasonOrdinalNumber` | int | `-1` = the current season |
+| `seasonOrdinalNumber` | int | `-1` = the current season; the season id of the previous season gives its final table (see below) |
 | `shortMode` | string | `on` or `off` (as in section 3.5) |
 | `platform`, `platform_id` | string, int | `PC`, `2` |
 
@@ -697,15 +706,30 @@ Headers: [verified]
 * `dr_era5_arc` is accepted, but it gives 0 for every squadron.
 * `dr_era5_sim` and `members_cnt` give `BAD_REQUEST`.
 
-The page cap is not settled: one source got 200 rows, another client caps a
-page at 100. A page of 100 rows was verified. [unverified for 200]
-
 * One leaderboard page is a snapshot of the `astat` totals of up to 100
   squadrons for one call. [verified]
 * The values of the leaderboard equal the values of the squadron page
   (`cln_clan_get`) for 30 squadrons that were compared. No lag was seen, but no
   battle ended between the two reads, so a lag after a battle is not excluded.
   [verified for equality, lag unknown]
+* **Previous season** [verified, 2026-12, during season 63]. With
+  `seasonOrdinalNumber: 62` the server gives the final table of season 62: the
+  rating and the season totals (`battles_hist`, `wins_hist`, `akills_hist`,
+  `gkills_hist`, `deaths_hist`, `ftime_hist`) of each squadron. 665 squadrons had
+  a rating above 0. Ranks 1 to 110 agreed with the season awards (section 3.4.2),
+  except for one squadron with no award.
+  * Only one past season is there. The server has 3 slots, and the slot is the
+    number modulo 3: 59 and 5 also gave the table of 62, and 60 gave the current
+    one. So check that the answer is the season that you asked for.
+  * Season 61, two seasons back, was empty (no ratings). The slot is probably
+    cleared for the next season. So read the final table of a season before the
+    following season ends. [inferred]
+  * The number of the next season gives `FUTURE_SEASON_ORDINAL_NUMBER_PROVIDED`.
+  * Other headers (`season`, `seasonId`, `history`, `date`) have no effect.
+* `akills_hist`, `gkills_hist`, `deaths_hist` and `ftime_hist` are also accepted
+  as `sortField`. `battles_hist`, `wins_hist` and `cdate` give `BAD_REQUEST`.
+  [verified]
+* 200 rows per page work. [verified]
 * 6 pages cover 600 squadrons. A cycle of 6 calls took 10 to 20 s at about one
   call per 1.2 s. The `char` server gave no error and no rate limit at that
   pace. A faster rate was not tested. [verified, 2026-12]
