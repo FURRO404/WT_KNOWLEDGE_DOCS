@@ -344,6 +344,149 @@ the sender name from that record. So this procedure cannot change a player's
 name in normal battles. [community report; agrees with the battle chat
 routing in [11-misc-game-info.md](11-misc-game-info.md), section "Battle chat"]
 
+### 6.6 Custom battle options [datamine 2.61]
+
+The full list is in `data/custom_battle_options_2.61.json`: 35 options and the
+30 toggles of the custom difficulty. `getBriefingOptions` (`briefing.nut`)
+selects the rows. `prepareSettings` (`matchingRooms/sessionLobbyManager.nut`)
+copies a fixed list of fields to the room.
+
+- `public` holds the nations, player count, cluster, `allowJIP` and
+  `missionURL`. `public.mission` holds the battle rules.
+- `difficulty` is `arcade`, `realistic`, `hardcore` (the simulator) or
+  `custom`. With `custom`, `custDifficulty` is a table of toggle names and
+  values. [the table: verified in live rooms, 2026-12]
+- BR limits are economic ranks: BR = rank / 3 + 1.
+- `_gameType` is a bit mask that the client makes from the mission file.
+- A mission can hide these options: difficulty, fuel, ammunition, bots and
+  respawns. Time of day, weather, time limit, nations, BR, player count, cluster
+  and password always show.
+- The merge of `mrooms.set_attributes` is one level deep. A `mission` table with
+  only some fields replaces the full one, on the server and in the clients. The
+  lobby then shows `options/null` and "You have no available vehicles for this
+  game mode". Send the full `mission` table. [verified, 2026-12]
+- `public.lastStartFailStatus` holds the reason of a failed start, for example
+  `HOST_ERROR_BAD_MISSION` for a mission that the server cannot load.
+  [verified, 2026-12]
+
+**Mission list.** `char.vromfs.bin_u/config/mislist.blkx`, block `skirmish`:
+1,138 missions in 54 chapters. 616 missions in 14 chapters are normal ones. The
+others are in the `hidden` and `test` chapters (48) or have a debug flag (474).
+`public.mission.name` is the exact name from this file, for example
+`poland_Dom`. The mission file names in the datamine are lower case.
+
+### 6.7 Invites to a custom room
+
+- `mrooms.invite_player` takes `roomId`, `userId` and `password`. The invited
+  player does not type the password. [verified, 2026-12]
+- The text is fixed: "{player} has invited you to play "{missionName}" (Custom
+  Battles)". It has a row in the Invites window. [verified, 2026-12]
+- An invite lives for 1 hour. A client that is in a battle or in a loading
+  screen refuses it. [datamine]
+- If the sender is blocked, or the friends-only option is on, the client hides
+  the invite but still answers "accepted". Only
+  `mrooms.on_room_member_joined` shows that the player joined. [datamine]
+- Tournament (TSS) invites are a different class. They come from a message log
+  entry that a Gaijin service makes. [datamine]
+
+### 6.8 End of a custom battle [verified, 2026-12]
+
+- The battle server is a member of the room, with a negative user id and
+  `host: true`. It leaves at the end, and then `hasSession` becomes false.
+- When the last player left, the server ended the battle about 6 s later.
+- The room pushes hold no winner and no score.
+- A custom battle of about 1 minute had no `meta.json` and no part 0 on the
+  replay CDN during the battle and for 80 s after it. An older custom battle of
+  about 22 minutes also had none. So custom battles probably have no public
+  server replay.
+
+### 6.9 Rooms without the game client
+
+A program with a matching login (section 2) can host a custom battle. All facts
+here are [verified, 2026-12-26, game 2.63.0.47, one account] unless a tag says
+something else.
+
+**Create**
+
+`mrooms.create_room {size, password, public}`. `public` holds `missionURL`,
+`players`, `hidden`, `creator`, `hasPassword`, `cluster`, `allowJIP`, `coop`,
+`friendOnly`, `connect_on_join`, `country_allies`, `country_axis`,
+`chatPassword`, `teamA`, `teamB` (`countries`, `allowedCrafts`) and `mission`.
+
+- `mission` needs the correct `_gameType` for the mission. Any entry of the
+  `custom-lobby` list with the same mission gives a correct block.
+- `custDifficulty` in a room is a table of toggle names and values.
+- The reply holds the room, with `size` 64 for a request of 4. `public.players` keeps 4.
+- The creator is `memberId` 0 with `operator: true`.
+- One room at a time for each account (`0x80001116`).
+- After 7 rooms in a few minutes, each create gave `0x80001018` (busy). Other calls worked.
+
+**Start**
+
+`mrooms.start_session {roomId, cluster}`.
+
+- The owner can be alone, a spectator, not ready, and without a game client.
+- About 1 s later the battle server joins as a member with a negative user id,
+  `host: true` and `serverURLs`. Then `connect_ready` and `in_session` become true.
+- A bad mission name, or text in `missionURL` that is not an address, gives
+  `0x80002001`. `public.lastStartFailStatus.errorStr` is then `HOST_ERROR_BAD_MISSION`.
+- A mission address of live.warthunder.com works for an account that has no
+  `user_mission_access`. Only the client checks that right.
+- An empty battle ran for at least 45 s. Its room was gone about 100 s after the start.
+
+**Leave and return**
+
+- The owner can leave during the battle, make a second room, and join the first
+  again with the password. `operator: true` comes back.
+- A wrong or missing password gives `0x80001114`, also for the creator.
+- An idle room with no other member is gone within 5 s of a lost connection.
+- `destroy_room` during a battle was refused once (`0x80001111`) and accepted once.
+
+**Team lists [verified with a second player]**
+
+`public.teamA.players` with a list of user ids is accepted by
+`mrooms.set_attributes`. The server also sets `private.whitelist` to those ids.
+A listed player stays in that team with each nation and has no team button.
+
+The list locks the room: later `set_attributes` and `destroy_room` calls give
+`0x80001111`. `start_session` and `leave_room` still work. So the order is:
+options, invite, join, list, start.
+
+`referees` and `spectators` lists exist too. [datamine, not tested]
+
+**Invite text [verified with a second player]**
+
+`mrooms.invite_player {roomId, userId, password}` has no text field. The invite
+shows `public.missionURL` when it is not empty, else the mission name. Steps for
+own text:
+
+1. Set `missionURL` to the text.
+2. Send the invite.
+3. Set `missionURL` to `""` before the start. About 1 s later is sufficient. The
+   invite keeps its text.
+
+`mission.locName` does not work with a normal game mission: the client uses its
+own name for that mission. Hosts in the public list use both fields for free text.
+
+**Ready and lineup [verified]**
+
+When a player sets ready, the server pushes `playerInfo` for the member:
+`crafts_info` (name, type, rank, mrank), nation, team, squadron. A player can
+remove ready again, so read the last state before the start call. A player who
+set ready 9 s after the start still got into the battle.
+
+A full flow from create to start with one real player took 16 s. The owner was
+never in the battle.
+
+**Limits**
+
+- The create block (`0x80001018`, after 7 rooms in a few minutes) ended within 5 minutes.
+- No winner, score or public replay was found for a custom battle. See section
+  6.8.
+- The license agreement (EULA 3.2.8) forbids connections with programs that
+  Gaijin does not permit, and the terms (3.4) forbid more than one account.
+  (https://legal.gaijin.net/termsofservice)
+
 ## 7. Session id, hosts and clusters
 
 Checked on 295 battle joins in client logs (clog), builds to 2.63.0.21.

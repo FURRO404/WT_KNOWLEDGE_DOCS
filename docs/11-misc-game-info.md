@@ -202,6 +202,17 @@ origin). Checked in December 2026. Both calls are form-encoded `POST` requests.
   a folder of any name, or under `UserSights/all_tanks/`. Pictures and text files
   can be beside them. One post often holds several sizes of one sight.
 
+### Missions on WT Live
+
+The feed call above also lists missions, with `content=mission`. Checked in
+December 2026.
+
+- Send a form `POST`. A `GET` with the same values ignores the filter.
+- `file.link` of a post with one `.blk` file works as the mission URL of a custom
+  battle. A ZIP or RAR post does not. Of the 25 newest posts, 20 were `.blk`.
+- Each update of a post gives a new link.
+- `content=location` lists user-made maps.
+
 ## In-game chat
 
 The game has two chat systems. They use different transports.

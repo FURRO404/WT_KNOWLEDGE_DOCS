@@ -1,0 +1,3249 @@
+{
+ "datamine_version": "2.61.0.12",
+ "scope": "Custom battle = GM_SKIRMISH, player-made room",
+ "enforcement_legend": {
+  "server_likely": "the game or matching server has to apply it [inferred]",
+  "shared_host_setting": "sent to all, but the effect is mostly in each client [inferred]",
+  "no_effect_likely": "does not reach the room [inferred]",
+  "unknown": "no evidence"
+ },
+ "defaults_note": "default is for a new account. The client then remembers the last value of each option.",
+ "options": [
+  {
+   "useropt": "USEROPT_MISSION_NAME_POSTFIX",
+   "control_id": "mission_name_postfix",
+   "label": "Mode",
+   "hint": null,
+   "control": "spinner",
+   "values": [
+    {
+     "value": "<each true key of the mission's missionType block>",
+     "label": "options/<key>"
+    },
+    {
+     "value": "",
+     "label": "Random"
+    }
+   ],
+   "default": "",
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "postfix",
+     "type": "string"
+    },
+    {
+     "location": "public.mission",
+     "field": "name",
+     "type": "string",
+     "how": "original name + postfix"
+    },
+    {
+     "location": "public.mission",
+     "field": "loc_name",
+     "type": "string"
+    }
+   ],
+   "shown_when": "mission block has a missionType block with a true key (4 files, all in the ffa chapter)",
+   "enforcement": "server_likely",
+   "group": "mission",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:52-53",
+    "gui.vromfs.bin_u/scripts/briefing.nut:654-688",
+    "gui.vromfs.bin_u/scripts/matchingrooms/sessionlobbymanager.nut:752-759"
+   ],
+   "note": "Random is resolved by the client before the room is made, so a site must pick one itself."
+  },
+  {
+   "useropt": "USEROPT_DIFFICULTY",
+   "control_id": "difficulty",
+   "label": "Difficulty",
+   "hint": "Difficulty level",
+   "control": "spinner",
+   "values": [
+    {
+     "value": "arcade",
+     "label": "Arcade Battles"
+    },
+    {
+     "value": "realistic",
+     "label": "Realistic Battles"
+    },
+    {
+     "value": "hardcore",
+     "label": "Simulator Battles"
+    },
+    {
+     "value": "custom",
+     "label": "Custom"
+    }
+   ],
+   "default": "arcade",
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "difficulty",
+     "type": "string"
+    },
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "string",
+     "how": "only with custom: get_cd_preset(DIFFICULTY_CUSTOM)"
+    }
+   ],
+   "shown_when": "mission openDiffLevels is not false. A value is left out if it is in the mission's comma list forbiddenDifficulty. Simulator needs feature SimulatorDifficulty",
+   "enforcement": "server_likely",
+   "group": "rules",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:55-56",
+    "gui.vromfs.bin_u/scripts/briefing.nut:252-257",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:2531-2562",
+    "gui.vromfs.bin_u/scripts/matchingrooms/sessionlobbymanager.nut:768-769"
+   ],
+   "note": "The names arcade/realistic/hardcore come from native get_difficulty_name and match the preset names in gameparams.blkx [inferred]."
+  },
+  {
+   "useropt": "USEROPT_TIME",
+   "control_id": "time",
+   "label": "Time of day",
+   "hint": "Time of day at the game start",
+   "control": "spinner",
+   "values": [
+    {
+     "value": "Dawn",
+     "label": "Dawn"
+    },
+    {
+     "value": "Morning",
+     "label": "Morning"
+    },
+    {
+     "value": "Noon",
+     "label": "Noon"
+    },
+    {
+     "value": "Day",
+     "label": "Day"
+    },
+    {
+     "value": "Evening",
+     "label": "Evening"
+    },
+    {
+     "value": "Dusk",
+     "label": "Dusk"
+    },
+    {
+     "value": "Night",
+     "label": "Night"
+    },
+    {
+     "value": "7",
+     "label": "7:00"
+    },
+    {
+     "value": "8",
+     "label": "8:00"
+    },
+    {
+     "value": "9",
+     "label": "9:00"
+    },
+    {
+     "value": "10",
+     "label": "10:00"
+    },
+    {
+     "value": "11",
+     "label": "11:00"
+    },
+    {
+     "value": "12",
+     "label": "12:00"
+    },
+    {
+     "value": "13",
+     "label": "13:00"
+    },
+    {
+     "value": "14",
+     "label": "14:00"
+    },
+    {
+     "value": "15",
+     "label": "15:00"
+    },
+    {
+     "value": "16",
+     "label": "16:00"
+    },
+    {
+     "value": "17",
+     "label": "17:00"
+    },
+    {
+     "value": "18",
+     "label": "18:00"
+    }
+   ],
+   "default": "Day",
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "environment",
+     "type": "string"
+    }
+   ],
+   "shown_when": "always for custom battles (GM_SKIRMISH)",
+   "enforcement": "shared_host_setting",
+   "group": "environment",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:61-62",
+    "gui.vromfs.bin_u/scripts/briefing.nut:440-442",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:1676-1684"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CLIME",
+   "control_id": "weather",
+   "label": "Weather",
+   "hint": "Weather conditions in location",
+   "control": "spinner",
+   "values": [
+    {
+     "value": "clear",
+     "label": "Clear"
+    },
+    {
+     "value": "good",
+     "label": "Partly cloudy"
+    },
+    {
+     "value": "hazy",
+     "label": "Hazy"
+    },
+    {
+     "value": "mist",
+     "label": "Mist"
+    },
+    {
+     "value": "thin_clouds",
+     "label": "Thin clouds"
+    },
+    {
+     "value": "cloudy_windy",
+     "label": "Thunderclouds"
+    },
+    {
+     "value": "cloudy",
+     "label": "Cloudy"
+    },
+    {
+     "value": "overcast",
+     "label": "Overcast"
+    },
+    {
+     "value": "poor",
+     "label": "Low cloud cover"
+    },
+    {
+     "value": "blind",
+     "label": "Fog"
+    },
+    {
+     "value": "rain",
+     "label": "Rain"
+    },
+    {
+     "value": "thunder",
+     "label": "Storm"
+    }
+   ],
+   "default": "cloudy",
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "weather",
+     "type": "string"
+    }
+   ],
+   "shown_when": "always for custom battles (GM_SKIRMISH)",
+   "enforcement": "shared_host_setting",
+   "group": "environment",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:63-64",
+    "gui.vromfs.bin_u/scripts/briefing.nut:444-446",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:1660-1675"
+   ],
+   "note": "Files also use other weather names. The UI offers only these 12."
+  },
+  {
+   "useropt": "USEROPT_LIMITED_FUEL",
+   "control_id": "limitedFuel",
+   "label": "Limited fuel",
+   "hint": null,
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "default": false,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "isLimitedFuel",
+     "type": "bool"
+    }
+   ],
+   "shown_when": "mission block has no isLimitedFuel",
+   "enforcement": "server_likely",
+   "group": "rules",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:66-67",
+    "gui.vromfs.bin_u/scripts/briefing.nut:259-263",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3106-3112"
+   ]
+  },
+  {
+   "useropt": "USEROPT_LIMITED_AMMO",
+   "control_id": "limitedAmmo",
+   "label": "Limited ammo",
+   "hint": "Allows you to limit amount of bullets",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "default": false,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "isLimitedAmmo",
+     "type": "bool"
+    }
+   ],
+   "shown_when": "mission block has no isLimitedAmmo",
+   "enforcement": "server_likely",
+   "group": "rules",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:69-70",
+    "gui.vromfs.bin_u/scripts/briefing.nut:265-269",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3113-3119"
+   ]
+  },
+  {
+   "useropt": "USEROPT_OPTIONAL_TAKEOFF",
+   "control_id": "optional_takeoff",
+   "label": "Takeoff",
+   "hint": "Begin mission at the landing zone",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "default": false,
+   "writes": [
+    {
+     "location": "mission block only",
+     "field": "takeOffOnStart",
+     "type": "bool",
+     "how": "value AND mission isOptionalTakeOff"
+    }
+   ],
+   "shown_when": "mission optionalTakeOff is true (34 of the 616 normal missions)",
+   "enforcement": "no_effect_likely",
+   "group": "rules",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:72-73",
+    "gui.vromfs.bin_u/scripts/briefing.nut:271-273",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:2982-2988"
+   ],
+   "note": "The room copies optionalTakeOff, not takeOffOnStart. takeOffOnStart is not in the room whitelist, and the code reads isOptionalTakeOff, a different key from optionalTakeOff. So this toggle probably does nothing in a room [inferred]."
+  },
+  {
+   "useropt": "USEROPT_DISABLE_AIRFIELDS",
+   "control_id": "disable_airfields",
+   "label": "Disable airfields",
+   "hint": "Removes airfields from the map",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "default": false,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "disableAirfields",
+     "type": "bool"
+    }
+   ],
+   "shown_when": "mission block HAS a disableAirfields key (no mission in the skirmish list has it, so it is for user missions)",
+   "enforcement": "server_likely",
+   "group": "rules",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:75-76",
+    "gui.vromfs.bin_u/scripts/briefing.nut:275-277",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:1696-1703"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CONTENT_ALLOWED_PRESET",
+   "control_id": "content_allowed_preset",
+   "label": "Show content in the battle",
+   "hint": "Allowed types of content (decals, camouflages, decorations) shown on other player vehicles in the battle.",
+   "control": "combobox",
+   "values": [
+    {
+     "value": "except_fictional",
+     "label": "Except fictional"
+    },
+    {
+     "value": "any",
+     "label": "Any"
+    }
+   ],
+   "default": "except_fictional",
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "allowedTagsPreset",
+     "type": "string"
+    }
+   ],
+   "shown_when": "mission isCustomVisualFilterAllowed is not false, feature EnableLiveSkins or EnableLiveDecals, and presets exist",
+   "enforcement": "shared_host_setting",
+   "group": "visual",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:78-81",
+    "gui.vromfs.bin_u/scripts/briefing.nut:472-474",
+    "gui.vromfs.bin_u/scripts/customization/contentpreset.nut:21-29,75-93",
+    "regional.vromfs.bin_u/config/ugc.blkx (presets)"
+   ]
+  },
+  {
+   "useropt": "USEROPT_RACE_LAPS",
+   "control_id": "race_laps",
+   "label": "Laps",
+   "hint": null,
+   "control": "spinner",
+   "values": [
+    {
+     "value": 1,
+     "label": "1"
+    },
+    {
+     "value": 2,
+     "label": "2"
+    },
+    {
+     "value": 3,
+     "label": "3"
+    },
+    {
+     "value": 4,
+     "label": "4"
+    },
+    {
+     "value": 5,
+     "label": "5"
+    },
+    {
+     "value": 6,
+     "label": "6"
+    },
+    {
+     "value": 7,
+     "label": "7"
+    },
+    {
+     "value": 8,
+     "label": "8"
+    },
+    {
+     "value": 9,
+     "label": "9"
+    },
+    {
+     "value": 10,
+     "label": "10"
+    }
+   ],
+   "default": 1,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "raceLaps",
+     "type": "int"
+    }
+   ],
+   "shown_when": "race mission (gt_race)",
+   "enforcement": "server_likely",
+   "group": "race",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:92-93",
+    "gui.vromfs.bin_u/scripts/briefing.nut:476-477",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:2742-2751"
+   ]
+  },
+  {
+   "useropt": "USEROPT_RACE_WINNERS",
+   "control_id": "race_winners",
+   "label": "Winners",
+   "hint": null,
+   "control": "spinner",
+   "values": [
+    {
+     "value": 1,
+     "label": "1"
+    },
+    {
+     "value": 2,
+     "label": "2"
+    },
+    {
+     "value": 3,
+     "label": "3"
+    }
+   ],
+   "default": 1,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "raceWinners",
+     "type": "int"
+    }
+   ],
+   "shown_when": "race mission (gt_race)",
+   "enforcement": "server_likely",
+   "group": "race",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:94",
+    "gui.vromfs.bin_u/scripts/briefing.nut:478",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:2752-2761"
+   ]
+  },
+  {
+   "useropt": "USEROPT_RACE_CAN_SHOOT",
+   "control_id": "race_can_shoot",
+   "label": "Allowed to shoot",
+   "hint": null,
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "default": false,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "raceForceCannotShoot",
+     "type": "bool",
+     "how": "INVERTED: not value"
+    }
+   ],
+   "shown_when": "race mission (gt_race)",
+   "enforcement": "server_likely",
+   "group": "race",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:95",
+    "gui.vromfs.bin_u/scripts/briefing.nut:479",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:2762-2771"
+   ]
+  },
+  {
+   "useropt": "USEROPT_TIME_LIMIT",
+   "control_id": "time_limit",
+   "label": "Maximum battle time",
+   "hint": "Battle time limit",
+   "control": "spinner",
+   "values": [
+    {
+     "value": 3,
+     "label": "3 min"
+    },
+    {
+     "value": 5,
+     "label": "5 min"
+    },
+    {
+     "value": 10,
+     "label": "10 min"
+    },
+    {
+     "value": 15,
+     "label": "15 min"
+    },
+    {
+     "value": 20,
+     "label": "20 min"
+    },
+    {
+     "value": 25,
+     "label": "25 min"
+    },
+    {
+     "value": 30,
+     "label": "30 min"
+    },
+    {
+     "value": 60,
+     "label": "1 h"
+    },
+    {
+     "value": 120,
+     "label": "2 h"
+    },
+    {
+     "value": 360,
+     "label": "6 h"
+    }
+   ],
+   "default": 10,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "timeLimit",
+     "type": "int",
+     "unit": "minutes"
+    }
+   ],
+   "shown_when": "versus mission (GT_VERSUS); always for custom battles",
+   "enforcement": "server_likely",
+   "group": "rules",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:98-100",
+    "gui.vromfs.bin_u/scripts/briefing.nut:314-316",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:2630-2647"
+   ],
+   "note": "The default is 10, not the time in the mission file. If the key is missing or 0 the client shows the mission file value (sessionlobbyinfo.nut:107-118)."
+  },
+  {
+   "useropt": "USEROPT_VERSUS_RESPAWN",
+   "control_id": "maxRespawns",
+   "label": "Respawns",
+   "hint": "Enable/disable respawns of player vehicles after death",
+   "control": "spinner",
+   "values": [
+    {
+     "value": -2,
+     "label": "Unlimited"
+    },
+    {
+     "value": -1,
+     "label": "All crews"
+    },
+    {
+     "value": 1,
+     "label": "Disabled"
+    },
+    {
+     "value": 2,
+     "label": "2 crews"
+    },
+    {
+     "value": 3,
+     "label": "3 crews"
+    }
+   ],
+   "default": -1,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "maxRespawns",
+     "type": "int"
+    }
+   ],
+   "shown_when": "versus mission and forceNoRespawnsByMission is not true",
+   "enforcement": "server_likely",
+   "group": "rules",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:103-104",
+    "gui.vromfs.bin_u/scripts/briefing.nut:328-332",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:1829-1844",
+    "gui.vromfs.bin_u/globals/missions/respawncountmodes.nut"
+   ]
+  },
+  {
+   "useropt": "USEROPT_KILL_LIMIT",
+   "control_id": "scoreLimit",
+   "label": "Score limit",
+   "hint": null,
+   "control": "spinner",
+   "values": [
+    {
+     "value": 3,
+     "label": "3"
+    },
+    {
+     "value": 5,
+     "label": "5"
+    },
+    {
+     "value": 7,
+     "label": "7"
+    },
+    {
+     "value": 10,
+     "label": "10"
+    },
+    {
+     "value": 20,
+     "label": "20"
+    }
+   ],
+   "default": 7,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "killLimit",
+     "type": "int"
+    }
+   ],
+   "shown_when": "versus mission that has a killLimit key and is not a race",
+   "enforcement": "server_likely",
+   "group": "rules",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:106-107",
+    "gui.vromfs.bin_u/scripts/briefing.nut:318-320",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:2648-2655"
+   ]
+  },
+  {
+   "useropt": "USEROPT_MISSION_COUNTRIES_TYPE",
+   "control_id": "mission_countries_type",
+   "label": "Country selection",
+   "hint": null,
+   "control": "spinner",
+   "values": [
+    {
+     "value": 0,
+     "label": "Any country"
+    },
+    {
+     "value": 1,
+     "label": "By mission"
+    },
+    {
+     "value": 2,
+     "label": "Symmetrically"
+    },
+    {
+     "value": 3,
+     "label": "Custom"
+    }
+   ],
+   "default": 0,
+   "writes": [
+    {
+     "location": "public",
+     "field": "country_allies",
+     "type": "string[]"
+    },
+    {
+     "location": "public",
+     "field": "country_axis",
+     "type": "string[]"
+    },
+    {
+     "location": "public",
+     "field": "teamA.countries",
+     "type": "string[]"
+    },
+    {
+     "location": "public",
+     "field": "teamB.countries",
+     "type": "string[]"
+    }
+   ],
+   "shown_when": "always for custom battles (GM_SKIRMISH)",
+   "enforcement": "server_likely",
+   "group": "teams",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:120",
+    "gui.vromfs.bin_u/scripts/briefing.nut:448-450",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:2656-2665",
+    "gui.vromfs.bin_u/scripts/options/optionsconsts.nut:1-6",
+    "gui.vromfs.bin_u/scripts/matchingrooms/sessionlobbymanager.nut:772-791"
+   ],
+   "note": "The type is NOT sent. The client turns it into the lists: 0 = all countries; 1 = country_allies/country_axis of the mission; 2 = team A list for both; 3 = one list each. An empty list becomes all countries."
+  },
+  {
+   "useropt": "USEROPT_BIT_COUNTRIES_TEAM_A",
+   "control_id": "countries_team_{g_team.A.id}",
+   "label": "Team A countries",
+   "hint": null,
+   "control": "multiselect",
+   "values": [
+    {
+     "value": "country_usa",
+     "label": "USA"
+    },
+    {
+     "value": "country_germany",
+     "label": "Germany"
+    },
+    {
+     "value": "country_ussr",
+     "label": "USSR"
+    },
+    {
+     "value": "country_britain",
+     "label": "Great Britain"
+    },
+    {
+     "value": "country_japan",
+     "label": "Japan"
+    },
+    {
+     "value": "country_china",
+     "label": "China"
+    },
+    {
+     "value": "country_italy",
+     "label": "Italy"
+    },
+    {
+     "value": "country_france",
+     "label": "France"
+    },
+    {
+     "value": "country_sweden",
+     "label": "Sweden"
+    },
+    {
+     "value": "country_israel",
+     "label": "Israel"
+    }
+   ],
+   "default": "all",
+   "writes": [
+    {
+     "location": "public",
+     "field": "country_allies",
+     "type": "string[]"
+    },
+    {
+     "location": "public",
+     "field": "teamA.countries",
+     "type": "string[]"
+    }
+   ],
+   "shown_when": "countries type is Symmetrically or Custom",
+   "enforcement": "server_likely",
+   "group": "teams",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:121",
+    "gui.vromfs.bin_u/scripts/briefing.nut:452-457",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:510-561",
+    "gui.vromfs.bin_u/scripts/genericoptions.nut:670-684"
+   ],
+   "note": "UI value is a bit mask in shop.blkx country order. Countries can be cut by the mission editSlotbar block."
+  },
+  {
+   "useropt": "USEROPT_BIT_COUNTRIES_TEAM_B",
+   "control_id": "countries_team_{g_team.B.id}",
+   "label": "Team B countries",
+   "hint": null,
+   "control": "multiselect",
+   "values": [
+    {
+     "value": "country_usa",
+     "label": "USA"
+    },
+    {
+     "value": "country_germany",
+     "label": "Germany"
+    },
+    {
+     "value": "country_ussr",
+     "label": "USSR"
+    },
+    {
+     "value": "country_britain",
+     "label": "Great Britain"
+    },
+    {
+     "value": "country_japan",
+     "label": "Japan"
+    },
+    {
+     "value": "country_china",
+     "label": "China"
+    },
+    {
+     "value": "country_italy",
+     "label": "Italy"
+    },
+    {
+     "value": "country_france",
+     "label": "France"
+    },
+    {
+     "value": "country_sweden",
+     "label": "Sweden"
+    },
+    {
+     "value": "country_israel",
+     "label": "Israel"
+    }
+   ],
+   "default": "all",
+   "writes": [
+    {
+     "location": "public",
+     "field": "country_axis",
+     "type": "string[]"
+    },
+    {
+     "location": "public",
+     "field": "teamB.countries",
+     "type": "string[]"
+    }
+   ],
+   "shown_when": "countries type is Custom",
+   "enforcement": "server_likely",
+   "group": "teams",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:122",
+    "gui.vromfs.bin_u/scripts/briefing.nut:452-457",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:510-561"
+   ]
+  },
+  {
+   "useropt": "USEROPT_USE_KILLSTREAKS",
+   "control_id": "use_killstreaks",
+   "label": "Air battle mode",
+   "hint": "Switches on a special mode which enables movement from a ground vehicle to an aircraft. Attention! This mode disables the use of crew slots with aircraft.",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "default": false,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "useKillStreaks",
+     "type": "bool"
+    }
+   ],
+   "shown_when": "mission allowedKillStreaks is true (313 of the 616 normal missions)",
+   "enforcement": "server_likely",
+   "group": "units",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:124-125",
+    "gui.vromfs.bin_u/scripts/briefing.nut:341-344",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:2690-2696"
+   ],
+   "note": "When on, aircraft and helicopters are removed from the allowed unit types (unittypeslist.nut:76-80)."
+  },
+  {
+   "useropt": "USEROPT_BIT_UNIT_TYPES",
+   "control_id": "allowed_unit_types",
+   "label": "Allowed vehicles",
+   "hint": null,
+   "control": "multiselect",
+   "values": [
+    {
+     "value": "isAirplanesAllowed",
+     "label": "Aviation"
+    },
+    {
+     "value": "isTanksAllowed",
+     "label": "Army"
+    },
+    {
+     "value": "isShipsAllowed",
+     "label": "Fleet"
+    },
+    {
+     "value": "isHelicoptersAllowed",
+     "label": "Helicopters"
+    },
+    {
+     "value": "isHumansAllowed",
+     "label": "Infantry (feature HumanEventAccess, closed)"
+    }
+   ],
+   "default": "all types the mission allows",
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "isAirplanesAllowed / isTanksAllowed / isShipsAllowed / isHelicoptersAllowed / isHumansAllowed",
+     "type": "bool",
+     "how": "a type that is switched off is set to false"
+    },
+    {
+     "location": "public",
+     "field": "teamA.allowedCrafts / teamB.allowedCrafts",
+     "type": "table[]",
+     "how": "one {class, mranks?} rule for each allowed type"
+    }
+   ],
+   "shown_when": "always for custom battles (GM_SKIRMISH); only types that the mission allows",
+   "enforcement": "server_likely",
+   "group": "units",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:127",
+    "gui.vromfs.bin_u/scripts/briefing.nut:459-462",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:2697-2739",
+    "gui.vromfs.bin_u/scripts/matchingrooms/sessionlobbymanager.nut:462-484,793-797"
+   ],
+   "note": "Mission files hold these flags in a nested allowedUnitTypes block. The room holds them flat in mission. Boats follow isShipsAllowed."
+  },
+  {
+   "useropt": "USEROPT_BR_MIN",
+   "control_id": "battle_rating_min",
+   "label": "Minimum BR",
+   "hint": "Minimum Battle Rating of vehicles.",
+   "control": "combobox",
+   "values": [
+    {
+     "value": 0,
+     "label": "1.0"
+    },
+    {
+     "value": 1,
+     "label": "1.3"
+    },
+    {
+     "value": 2,
+     "label": "1.7"
+    },
+    {
+     "value": 3,
+     "label": "2.0"
+    },
+    {
+     "value": 4,
+     "label": "2.3"
+    },
+    {
+     "value": 5,
+     "label": "2.7"
+    },
+    {
+     "value": 6,
+     "label": "3.0"
+    },
+    {
+     "value": 7,
+     "label": "3.3"
+    },
+    {
+     "value": 8,
+     "label": "3.7"
+    },
+    {
+     "value": 9,
+     "label": "4.0"
+    },
+    {
+     "value": 10,
+     "label": "4.3"
+    },
+    {
+     "value": 11,
+     "label": "4.7"
+    },
+    {
+     "value": 12,
+     "label": "5.0"
+    },
+    {
+     "value": 13,
+     "label": "5.3"
+    },
+    {
+     "value": 14,
+     "label": "5.7"
+    },
+    {
+     "value": 15,
+     "label": "6.0"
+    },
+    {
+     "value": 16,
+     "label": "6.3"
+    },
+    {
+     "value": 17,
+     "label": "6.7"
+    },
+    {
+     "value": 18,
+     "label": "7.0"
+    },
+    {
+     "value": 19,
+     "label": "7.3"
+    },
+    {
+     "value": 20,
+     "label": "7.7"
+    },
+    {
+     "value": 21,
+     "label": "8.0"
+    },
+    {
+     "value": 22,
+     "label": "8.3"
+    },
+    {
+     "value": 23,
+     "label": "8.7"
+    },
+    {
+     "value": 24,
+     "label": "9.0"
+    },
+    {
+     "value": 25,
+     "label": "9.3"
+    },
+    {
+     "value": 26,
+     "label": "9.7"
+    },
+    {
+     "value": 27,
+     "label": "10.0"
+    },
+    {
+     "value": 28,
+     "label": "10.3"
+    },
+    {
+     "value": 29,
+     "label": "10.7"
+    },
+    {
+     "value": 30,
+     "label": "11.0"
+    },
+    {
+     "value": 31,
+     "label": "11.3"
+    },
+    {
+     "value": 32,
+     "label": "11.7"
+    },
+    {
+     "value": 33,
+     "label": "12.0"
+    },
+    {
+     "value": 34,
+     "label": "12.3"
+    },
+    {
+     "value": 35,
+     "label": "12.7"
+    },
+    {
+     "value": 36,
+     "label": "13.0"
+    },
+    {
+     "value": 37,
+     "label": "13.3"
+    },
+    {
+     "value": 38,
+     "label": "13.7"
+    },
+    {
+     "value": 39,
+     "label": "14.0"
+    },
+    {
+     "value": 40,
+     "label": "14.3"
+    },
+    {
+     "value": 41,
+     "label": "14.7"
+    },
+    {
+     "value": 42,
+     "label": "15.0"
+    }
+   ],
+   "default": 0,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "ranks.min",
+     "type": "int",
+     "unit": "economic rank"
+    },
+    {
+     "location": "public",
+     "field": "mranks.min",
+     "type": "int",
+     "how": "mranks only if the range is narrowed"
+    },
+    {
+     "location": "public",
+     "field": "teamA/teamB.allowedCrafts[].mranks",
+     "type": "table"
+    }
+   ],
+   "shown_when": "always for custom battles (GM_SKIRMISH)",
+   "enforcement": "server_likely",
+   "group": "units",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:128",
+    "gui.vromfs.bin_u/scripts/briefing.nut:464-470",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:563-579,4230-4236",
+    "gui.vromfs.bin_u/scripts/matchingrooms/sessionlobbymanager.nut:799-807"
+   ],
+   "note": "BR = economic rank / 3 + 1, rounded to 0.1. Max rank 42 (economicRankMax in wpcost.blkx) = BR 15.0. The client swaps min and max if they are reversed."
+  },
+  {
+   "useropt": "USEROPT_BR_MAX",
+   "control_id": "battle_rating_max",
+   "label": "Maximum BR",
+   "hint": "Maximum Battle Rating of vehicles.",
+   "control": "combobox",
+   "values": [
+    {
+     "value": 0,
+     "label": "1.0"
+    },
+    {
+     "value": 1,
+     "label": "1.3"
+    },
+    {
+     "value": 2,
+     "label": "1.7"
+    },
+    {
+     "value": 3,
+     "label": "2.0"
+    },
+    {
+     "value": 4,
+     "label": "2.3"
+    },
+    {
+     "value": 5,
+     "label": "2.7"
+    },
+    {
+     "value": 6,
+     "label": "3.0"
+    },
+    {
+     "value": 7,
+     "label": "3.3"
+    },
+    {
+     "value": 8,
+     "label": "3.7"
+    },
+    {
+     "value": 9,
+     "label": "4.0"
+    },
+    {
+     "value": 10,
+     "label": "4.3"
+    },
+    {
+     "value": 11,
+     "label": "4.7"
+    },
+    {
+     "value": 12,
+     "label": "5.0"
+    },
+    {
+     "value": 13,
+     "label": "5.3"
+    },
+    {
+     "value": 14,
+     "label": "5.7"
+    },
+    {
+     "value": 15,
+     "label": "6.0"
+    },
+    {
+     "value": 16,
+     "label": "6.3"
+    },
+    {
+     "value": 17,
+     "label": "6.7"
+    },
+    {
+     "value": 18,
+     "label": "7.0"
+    },
+    {
+     "value": 19,
+     "label": "7.3"
+    },
+    {
+     "value": 20,
+     "label": "7.7"
+    },
+    {
+     "value": 21,
+     "label": "8.0"
+    },
+    {
+     "value": 22,
+     "label": "8.3"
+    },
+    {
+     "value": 23,
+     "label": "8.7"
+    },
+    {
+     "value": 24,
+     "label": "9.0"
+    },
+    {
+     "value": 25,
+     "label": "9.3"
+    },
+    {
+     "value": 26,
+     "label": "9.7"
+    },
+    {
+     "value": 27,
+     "label": "10.0"
+    },
+    {
+     "value": 28,
+     "label": "10.3"
+    },
+    {
+     "value": 29,
+     "label": "10.7"
+    },
+    {
+     "value": 30,
+     "label": "11.0"
+    },
+    {
+     "value": 31,
+     "label": "11.3"
+    },
+    {
+     "value": 32,
+     "label": "11.7"
+    },
+    {
+     "value": 33,
+     "label": "12.0"
+    },
+    {
+     "value": 34,
+     "label": "12.3"
+    },
+    {
+     "value": 35,
+     "label": "12.7"
+    },
+    {
+     "value": 36,
+     "label": "13.0"
+    },
+    {
+     "value": 37,
+     "label": "13.3"
+    },
+    {
+     "value": 38,
+     "label": "13.7"
+    },
+    {
+     "value": 39,
+     "label": "14.0"
+    },
+    {
+     "value": 40,
+     "label": "14.3"
+    },
+    {
+     "value": 41,
+     "label": "14.7"
+    },
+    {
+     "value": 42,
+     "label": "15.0"
+    }
+   ],
+   "default": 42,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "ranks.max",
+     "type": "int",
+     "unit": "economic rank"
+    },
+    {
+     "location": "public",
+     "field": "mranks.max",
+     "type": "int"
+    },
+    {
+     "location": "public",
+     "field": "teamA/teamB.allowedCrafts[].mranks",
+     "type": "table"
+    }
+   ],
+   "shown_when": "always for custom battles (GM_SKIRMISH)",
+   "enforcement": "server_likely",
+   "group": "units",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:129",
+    "gui.vromfs.bin_u/scripts/briefing.nut:464-470",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:563-579"
+   ]
+  },
+  {
+   "useropt": "USEROPT_IS_BOTS_ALLOWED",
+   "control_id": "isBotsAllowed",
+   "label": "Include bots",
+   "hint": "Allow bots in the game or not",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "default": false,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "isBotsAllowed",
+     "type": "bool"
+    }
+   ],
+   "shown_when": "not a race and the mission has no isBotsAllowed key",
+   "enforcement": "server_likely",
+   "group": "bots",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:132-136",
+    "gui.vromfs.bin_u/scripts/briefing.nut:348-358",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:1728-1736"
+   ]
+  },
+  {
+   "useropt": "USEROPT_USE_TANK_BOTS",
+   "control_id": "useTankBots",
+   "label": "Bots in tanks",
+   "hint": null,
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "default": true,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "useTankBots",
+     "type": "bool",
+     "how": "written only if bots are on"
+    }
+   ],
+   "shown_when": "not a race, isBotsAllowed is not false in the mission, mission allows tanks; row hidden while bots are off",
+   "enforcement": "server_likely",
+   "group": "bots",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:137-139",
+    "gui.vromfs.bin_u/scripts/briefing.nut:360-361",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:1737-1744",
+    "gui.vromfs.bin_u/scripts/genericoptions.nut:723-732"
+   ]
+  },
+  {
+   "useropt": "USEROPT_SPAWN_AI_TANK_ON_TANK_MAPS",
+   "control_id": "spawn_ai_tank_on_tank_maps",
+   "label": "Enable additional AI vehicles",
+   "hint": "This setting enables additional AI vehicles in missions that support them",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "default": true,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "spawnAiTankOnTankMaps",
+     "type": "bool"
+    }
+   ],
+   "shown_when": "same as USEROPT_USE_TANK_BOTS, but the row stays when bots are off",
+   "enforcement": "server_likely",
+   "group": "bots",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:140",
+    "gui.vromfs.bin_u/scripts/briefing.nut:279-281",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:1704-1711"
+   ]
+  },
+  {
+   "useropt": "USEROPT_USE_SHIP_BOTS",
+   "control_id": "useShipBots",
+   "label": "Bots in ships",
+   "hint": null,
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "default": true,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "useShipBots",
+     "type": "bool",
+     "how": "written only if bots are on"
+    }
+   ],
+   "shown_when": "not a race, isBotsAllowed is not false in the mission, feature ShipBotsOption, mission allows ships; row hidden while bots are off",
+   "enforcement": "server_likely",
+   "group": "bots",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:142-144",
+    "gui.vromfs.bin_u/scripts/briefing.nut:363-364",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:1745-1752"
+   ]
+  },
+  {
+   "useropt": "USEROPT_KEEP_DEAD",
+   "control_id": "keepDead",
+   "label": "Keep destroyed units",
+   "hint": null,
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "default": true,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "keepDead",
+     "type": "bool"
+    }
+   ],
+   "shown_when": "always for custom battles (GM_SKIRMISH)",
+   "enforcement": "server_likely",
+   "group": "rules",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:146",
+    "gui.vromfs.bin_u/scripts/briefing.nut:366",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:1753-1760"
+   ]
+  },
+  {
+   "useropt": "USEROPT_MAX_PLAYERS",
+   "control_id": "maxPlayers",
+   "label": "Number of players",
+   "hint": "How many players will take part in the game",
+   "control": "spinner",
+   "values": [
+    {
+     "value": 2,
+     "label": "2"
+    },
+    {
+     "value": 4,
+     "label": "4"
+    },
+    {
+     "value": 6,
+     "label": "6"
+    },
+    {
+     "value": 8,
+     "label": "8"
+    },
+    {
+     "value": 10,
+     "label": "10"
+    },
+    {
+     "value": 12,
+     "label": "12"
+    },
+    {
+     "value": 14,
+     "label": "14"
+    },
+    {
+     "value": 16,
+     "label": "16"
+    },
+    {
+     "value": 18,
+     "label": "18"
+    },
+    {
+     "value": 20,
+     "label": "20"
+    },
+    {
+     "value": 22,
+     "label": "22"
+    },
+    {
+     "value": 24,
+     "label": "24"
+    },
+    {
+     "value": 26,
+     "label": "26"
+    },
+    {
+     "value": 28,
+     "label": "28"
+    },
+    {
+     "value": 30,
+     "label": "30"
+    },
+    {
+     "value": 32,
+     "label": "32"
+    },
+    {
+     "value": 34,
+     "label": "34"
+    },
+    {
+     "value": 36,
+     "label": "36"
+    },
+    {
+     "value": 38,
+     "label": "38"
+    },
+    {
+     "value": 40,
+     "label": "40"
+    },
+    {
+     "value": 42,
+     "label": "42"
+    },
+    {
+     "value": 44,
+     "label": "44"
+    },
+    {
+     "value": 46,
+     "label": "46"
+    },
+    {
+     "value": 48,
+     "label": "48"
+    },
+    {
+     "value": 50,
+     "label": "50"
+    },
+    {
+     "value": 52,
+     "label": "52"
+    },
+    {
+     "value": 54,
+     "label": "54"
+    },
+    {
+     "value": 56,
+     "label": "56"
+    },
+    {
+     "value": 58,
+     "label": "58"
+    },
+    {
+     "value": 60,
+     "label": "60"
+    },
+    {
+     "value": 62,
+     "label": "62"
+    },
+    {
+     "value": 64,
+     "label": "64"
+    }
+   ],
+   "default": 64,
+   "writes": [
+    {
+     "location": "create_room",
+     "field": "size",
+     "type": "int"
+    },
+    {
+     "location": "public",
+     "field": "players",
+     "type": "int"
+    }
+   ],
+   "shown_when": "only before the room exists",
+   "enforcement": "server_likely",
+   "group": "room",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:148-149",
+    "gui.vromfs.bin_u/scripts/briefing.nut:398-413",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:1767-1777",
+    "gui.vromfs.bin_u/scripts/matchingrooms/sessionlobbyactions.nut:344-347"
+   ],
+   "note": "maxPlayers and _players go only into the local mission block, not into the room."
+  },
+  {
+   "useropt": "USEROPT_ALLOW_JIP",
+   "control_id": "allow_jip",
+   "label": "Join in progress",
+   "hint": "Allow players to join during match",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "default": false,
+   "writes": [
+    {
+     "location": "public",
+     "field": "allowJIP",
+     "type": "bool"
+    },
+    {
+     "location": "public",
+     "field": "hidden",
+     "type": "bool",
+     "how": "client sets true if the session runs and allowJIP is false"
+    }
+   ],
+   "shown_when": "custom battle that is not a race (a race sets allowJIP false)",
+   "enforcement": "server_likely",
+   "group": "room",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:151-156",
+    "gui.vromfs.bin_u/scripts/briefing.nut:335-339",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:1867-1873",
+    "gui.vromfs.bin_u/scripts/matchingrooms/sessionlobbymanager.nut:580-584"
+   ]
+  },
+  {
+   "useropt": "USEROPT_ALLOW_EMPTY_TEAMS",
+   "control_id": "allowEmptyTeams",
+   "label": "Allow empty teams",
+   "hint": "Allow the launch and continuation of the mission without active players and bots in any of the teams.",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "default": false,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "allowEmptyTeams",
+     "type": "bool"
+    }
+   ],
+   "shown_when": "always for custom battles (GM_SKIRMISH)",
+   "enforcement": "server_likely",
+   "group": "rules",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:158",
+    "gui.vromfs.bin_u/scripts/briefing.nut:346",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:1845-1852"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CLUSTERS",
+   "control_id": "cluster",
+   "label": "Select servers",
+   "hint": null,
+   "control": "spinner",
+   "values": [
+    {
+     "value": "EU",
+     "label": "EU"
+    },
+    {
+     "value": "NA",
+     "label": "NA"
+    },
+    {
+     "value": "CIS",
+     "label": "CIS"
+    },
+    {
+     "value": "CN",
+     "label": "CN"
+    },
+    {
+     "value": "auto",
+     "label": "Autoselect"
+    }
+   ],
+   "default": "auto",
+   "writes": [
+    {
+     "location": "public",
+     "field": "cluster",
+     "type": "string"
+    },
+    {
+     "location": "start_session",
+     "field": "cluster",
+     "type": "string"
+    }
+   ],
+   "shown_when": "always for custom battles (GM_SKIRMISH)",
+   "enforcement": "server_likely",
+   "group": "room",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:161-162",
+    "gui.vromfs.bin_u/scripts/briefing.nut:415-419",
+    "gui.vromfs.bin_u/scripts/onlineinfo/clustersmanagement.nut:167-246",
+    "gui.vromfs.bin_u/scripts/matchingrooms/sessionlobbymanager.nut:1062"
+   ],
+   "note": "The live list comes from wtmm_static.fetch_clusters_list. The names here come from the lang file and may not all be live. SA exists but is hidden here. auto is replaced by the first default cluster before sending; never send auto.",
+   "values_are_static": false
+  },
+  {
+   "useropt": "USEROPT_DEDICATED_REPLAY",
+   "control_id": "dedicatedReplay",
+   "label": "Enable broadcast",
+   "hint": "Enable live broadcast, so that everyone can become a spectator.",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "default": false,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "dedicatedReplay",
+     "type": "bool"
+    }
+   ],
+   "shown_when": "feature LiveBroadcast (developers only: role_DEVELOPER or perm_feature.dev_debug)",
+   "enforcement": "unknown",
+   "group": "room",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:170-171",
+    "gui.vromfs.bin_u/scripts/briefing.nut:368-372",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:1718-1725",
+    "char.vromfs.bin_u/config/game_settings.blkx (features.LiveBroadcast)"
+   ],
+   "note": "A normal client always sends false."
+  },
+  {
+   "useropt": "USEROPT_ALLOW_WEB_UI",
+   "control_id": "allowWebUi",
+   "label": "Allow web UI",
+   "hint": "Allow the use of map and aircraft telemetry from the web UI",
+   "control": "spinner",
+   "values": [
+    {
+     "value": -1,
+     "label": "Game mode defined"
+    },
+    {
+     "value": 0,
+     "label": "Off"
+    },
+    {
+     "value": 1,
+     "label": "On"
+    }
+   ],
+   "default": -1,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "allowWebUi",
+     "type": "int"
+    }
+   ],
+   "shown_when": "always for custom battles (GM_SKIRMISH)",
+   "enforcement": "shared_host_setting",
+   "group": "rules",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:173-174",
+    "gui.vromfs.bin_u/scripts/briefing.nut:374-377",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:1853-1858"
+   ],
+   "note": "Port 8111 map and telemetry. All three standard presets have allowWebUi true."
+  },
+  {
+   "useropt": "USEROPT_HAS_TEAM_DESIGNATION",
+   "control_id": "hasTeamDesignation",
+   "label": "Target designation for the whole team",
+   "hint": "Show target designation for the whole team",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "default": false,
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "hasTeamDesignation",
+     "type": "bool"
+    }
+   ],
+   "shown_when": "always for custom battles (GM_SKIRMISH)",
+   "enforcement": "shared_host_setting",
+   "group": "rules",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:176-177",
+    "gui.vromfs.bin_u/scripts/briefing.nut:379-382",
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:1859-1866"
+   ]
+  },
+  {
+   "useropt": "USEROPT_SESSION_PASSWORD",
+   "control_id": "session_password",
+   "label": "Password",
+   "hint": "Password to connect to this game (optional).",
+   "control": "editbox",
+   "values": "free text; empty = no password",
+   "default": "",
+   "writes": [
+    {
+     "location": "create_room",
+     "field": "password",
+     "type": "string",
+     "how": "left out if empty; mrooms.set_password later"
+    },
+    {
+     "location": "public",
+     "field": "hasPassword",
+     "type": "bool"
+    }
+   ],
+   "shown_when": "always for custom battles (GM_SKIRMISH)",
+   "enforcement": "server_likely",
+   "group": "room",
+   "source": [
+    "gui.vromfs.bin_u/scripts/briefing.nut:179-180",
+    "gui.vromfs.bin_u/scripts/matchingrooms/sessionlobbymanager.nut:586-608,1150-1159",
+    "gui.vromfs.bin_u/scripts/matchingrooms/sessionlobbyactions.nut:348-349"
+   ],
+   "note": "SERVER_ERROR_ROOM_PASSWORD_MISMATCH proves the server check. The password is never in public."
+  }
+ ],
+ "custom_difficulty": [
+  {
+   "useropt": "USEROPT_CD_ENGINE",
+   "control_id": "engineControl",
+   "label": "Engine Control",
+   "hint": "Engine Control",
+   "control": "spinner",
+   "values": [
+    {
+     "value": 0,
+     "label": "Arcade Battles"
+    },
+    {
+     "value": 1,
+     "label": "Realistic Battles"
+    },
+    {
+     "value": 2,
+     "label": "Simulator Battles"
+    }
+   ],
+   "gameparams_key": "engineControl",
+   "preset_values": {
+    "arcade": 0,
+    "realistic": 1,
+    "hardcore": 2
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3196"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_GUNNERY",
+   "control_id": "realGunnery",
+   "label": "Realistic Gunnery",
+   "hint": "Real Gunnery",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "realGunnery",
+   "preset_values": {
+    "arcade": false,
+    "realistic": true,
+    "hardcore": true
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3210"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_DAMAGE",
+   "control_id": "realDamageModels",
+   "label": "Realistic Damage Model",
+   "hint": "Allows you to toggle between realistic and simplified damage models.",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "realDamageModels",
+   "preset_values": {
+    "arcade": false,
+    "realistic": true,
+    "hardcore": true
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3217"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_STALLS",
+   "control_id": "stallsAndSpins",
+   "label": "Stalls",
+   "hint": "Stalls",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "stallsAndSpins",
+   "preset_values": {
+    "arcade": false,
+    "realistic": true,
+    "hardcore": true
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3231"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_BOMBS",
+   "control_id": "limitedArmament",
+   "label": "Disable armament reloading",
+   "hint": "Allows you to toggle bomb, rocket, and torpedo reloading.",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "limitedBombsMissiles",
+   "preset_values": {
+    "arcade": false,
+    "realistic": true,
+    "hardcore": true
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3252"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_FLUTTER",
+   "control_id": "flutter",
+   "label": "Flutter effect",
+   "hint": "Flutter effect",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "flutter",
+   "preset_values": {
+    "arcade": false,
+    "realistic": true,
+    "hardcore": true
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3224"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_REDOUT",
+   "control_id": "redOuts",
+   "label": "Redouts / Blackouts",
+   "hint": "Redouts / Blackouts",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "redOuts",
+   "preset_values": {
+    "arcade": true,
+    "realistic": true,
+    "hardcore": true
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3238"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_MORTALPILOT",
+   "control_id": "mortalPilots",
+   "label": "Mortal pilots",
+   "hint": "Mortal pilots",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "mortalPilots",
+   "preset_values": {
+    "arcade": true,
+    "realistic": true,
+    "hardcore": true
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3245"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_BOOST",
+   "control_id": "noArcadeBoost",
+   "label": "Disable arcade boost",
+   "hint": "Disable arcade boost",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "noArcadeBoost",
+   "preset_values": {
+    "arcade": false,
+    "realistic": true,
+    "hardcore": true
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3259"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_TPS",
+   "control_id": "disableTpsViews",
+   "label": "Allowed views",
+   "hint": "Allowed views",
+   "control": "spinner",
+   "values": [
+    {
+     "value": 0,
+     "label": "All"
+    },
+    {
+     "value": 1,
+     "label": "First-person only"
+    },
+    {
+     "value": 2,
+     "label": "Cockpit only"
+    }
+   ],
+   "gameparams_key": "limitViews",
+   "preset_values": {
+    "arcade": 0,
+    "realistic": 0,
+    "hardcore": 2
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3266"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_AIR_HELPERS",
+   "control_id": "aircraftHelpers",
+   "label": "Aircraft helpers",
+   "hint": "Helps to control the plane by adapting the speed in different situations",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "aircraftHelpers",
+   "preset_values": {
+    "arcade": true,
+    "realistic": false,
+    "hardcore": false
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3380"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_ALLOW_CONTROL_HELPERS",
+   "control_id": "allowControlHelpers",
+   "label": "Allow control helpers",
+   "hint": "Allow control helpers",
+   "control": "spinner",
+   "values": [
+    {
+     "value": 0,
+     "label": "All"
+    },
+    {
+     "value": 1,
+     "label": "Realistic and instructor"
+    },
+    {
+     "value": 2,
+     "label": "Realistic only"
+    },
+    {
+     "value": 3,
+     "label": "No"
+    }
+   ],
+   "gameparams_key": "allowControlHelpers",
+   "preset_values": {
+    "arcade": 0,
+    "realistic": 0,
+    "hardcore": 3
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3401"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_FORCE_INSTRUCTOR",
+   "control_id": "forceInstructor",
+   "label": "Force virtual instructor",
+   "hint": "Force virtual instructor",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "forceInstructor",
+   "preset_values": {
+    "arcade": false,
+    "realistic": false,
+    "hardcore": false
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3408"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_WEB_UI",
+   "control_id": "allow_web_ui",
+   "label": "Allow web UI",
+   "hint": "Allow the use of map and aircraft telemetry from the web UI",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "allowWebUi",
+   "preset_values": {
+    "arcade": true,
+    "realistic": true,
+    "hardcore": true
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3415"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_COLLECTIVE_DETECTION",
+   "control_id": "collectiveDetection",
+   "label": "[HUD] Shared vision",
+   "hint": "Allows markers of enemies within your teammates' search angle to be seen.",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "collectiveDetection",
+   "preset_values": {
+    "arcade": true,
+    "realistic": true,
+    "hardcore": true
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3387"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_DISTANCE_DETECTION",
+   "control_id": "distanceDetection",
+   "label": "Detection distance",
+   "hint": "Detection distance",
+   "control": "spinner",
+   "values": [
+    {
+     "value": 0,
+     "label": "Near"
+    },
+    {
+     "value": 1,
+     "label": "Normal"
+    },
+    {
+     "value": 2,
+     "label": "Far"
+    }
+   ],
+   "gameparams_key": "distDetection",
+   "preset_values": {
+    "arcade": 2,
+    "realistic": 1,
+    "hardcore": 0
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3394"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_AIM_PRED",
+   "control_id": "hudAimPrediction",
+   "label": "[HUD] aim prediction",
+   "hint": "Enable/disable aim prediction",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "hudAimPrediction",
+   "preset_values": {
+    "arcade": true,
+    "realistic": false,
+    "hardcore": false
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3273"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_MARKERS",
+   "control_id": "hudMarkers",
+   "label": "[HUD] units names and distances",
+   "hint": "Enable/disable display of unit names and distances.",
+   "control": "spinner",
+   "values": [
+    {
+     "value": 0,
+     "label": "No"
+    },
+    {
+     "value": 1,
+     "label": "Ally"
+    },
+    {
+     "value": 2,
+     "label": "For all"
+    },
+    {
+     "value": 3,
+     "label": "Ally (Air Simulator Battles)"
+    }
+   ],
+   "gameparams_key": "hudMarkers",
+   "preset_values": {
+    "arcade": 2,
+    "realistic": 2,
+    "hardcore": 3
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3280"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_ARROWS",
+   "control_id": "hudMarkerArrows",
+   "label": "[HUD] marker arrows",
+   "hint": "Enable/disable display of arrows near the edges of the screen, indicating targets off screen.",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "hudMarkerArrows",
+   "preset_values": {
+    "arcade": true,
+    "realistic": true,
+    "hardcore": false
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3288"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_AIRCRAFT_MARKERS_MAX_DIST",
+   "control_id": "hudAircraftMarkersMaxDist",
+   "label": "Marker rendering distance",
+   "hint": "Marker rendering distance.",
+   "control": "spinner",
+   "values": [
+    {
+     "value": 0,
+     "label": "Near"
+    },
+    {
+     "value": 1,
+     "label": "Normal"
+    },
+    {
+     "value": 2,
+     "label": "Far"
+    },
+    {
+     "value": 3,
+     "label": "Maximum"
+    }
+   ],
+   "gameparams_key": "hudAircraftMarkersMaxDist",
+   "preset_values": {
+    "arcade": 3,
+    "realistic": 3,
+    "hardcore": 0
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3295"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_ROCKET_SPOTTING",
+   "control_id": "rocketSpotting",
+   "label": "Air-to-Air Missile markers",
+   "hint": "Enable/disable markers on air-to-air missiles during their engine operation time.",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "rocketSpotting",
+   "preset_values": {
+    "arcade": true,
+    "realistic": true,
+    "hardcore": false
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3302"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_INDICATORS",
+   "control_id": "hudIndicators",
+   "label": "[HUD] indicators",
+   "hint": "Enable/disable indicators of throttle, speed, altitude, etc. in the upper left corner of the screen.",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "hudIndicators",
+   "preset_values": {
+    "arcade": true,
+    "realistic": true,
+    "hardcore": true
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3310"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_TANK_DISTANCE",
+   "control_id": "hudShowTankDistance",
+   "label": "[HUD] units distances for ground vehicles",
+   "hint": "Enable/disable displaying of distances to units for ground vehicles.",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "hudShowTankDistance",
+   "preset_values": {
+    "arcade": true,
+    "realistic": false,
+    "hardcore": false
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3324"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_MAP_AIRCRAFT_MARKERS",
+   "control_id": "hudMapAircraftMarkers",
+   "label": "[HUD] aircraft markers on map",
+   "hint": "Enable/disable aircraft indication on Tactical map",
+   "control": "spinner",
+   "values": [
+    {
+     "value": 0,
+     "label": "No"
+    },
+    {
+     "value": 1,
+     "label": "Ally"
+    },
+    {
+     "value": 2,
+     "label": "For all"
+    },
+    {
+     "value": 3,
+     "label": "Player"
+    }
+   ],
+   "gameparams_key": "hudMapAircraftMarkers",
+   "preset_values": {
+    "arcade": 2,
+    "realistic": 2,
+    "hardcore": 1
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3331"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_MAP_GROUND_MARKERS",
+   "control_id": "hudMapGroundMarkers",
+   "label": "[HUD] vehicle markers on map",
+   "hint": "Enable/disable vehicles indication on Tactical map",
+   "control": "spinner",
+   "values": [
+    {
+     "value": 0,
+     "label": "No"
+    },
+    {
+     "value": 1,
+     "label": "Ally"
+    },
+    {
+     "value": 2,
+     "label": "For all"
+    }
+   ],
+   "gameparams_key": "hudMapGroundMarkers",
+   "preset_values": {
+    "arcade": 2,
+    "realistic": 2,
+    "hardcore": 2
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3338"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_MARKERS_BLINK",
+   "control_id": "hudMarkersBlink",
+   "label": "[HUD] mission target blink",
+   "hint": "[HUD] mission target blink",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "hudMarkersBlink",
+   "preset_values": {
+    "arcade": true,
+    "realistic": true,
+    "hardcore": false
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3345"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_RADAR",
+   "control_id": "hudRadar",
+   "label": "[HUD] radar",
+   "hint": "Enable/disable radar",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "hudRadar",
+   "preset_values": {
+    "arcade": true,
+    "realistic": true,
+    "hardcore": false
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3352"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_DAMAGE_IND",
+   "control_id": "hudDamageIndicator",
+   "label": "[HUD] damage indicators",
+   "hint": "Enable/disable damage indicator",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "hudDamageIndicator",
+   "preset_values": {
+    "arcade": true,
+    "realistic": true,
+    "hardcore": true
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3359"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_LARGE_AWARD_MESSAGES",
+   "control_id": "hudLargeAwardMessages",
+   "label": "[HUD] large award messages",
+   "hint": "Enable/disable large award messages",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "hudLargeAwardMessages",
+   "preset_values": {
+    "arcade": true,
+    "realistic": true,
+    "hardcore": true
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3366"
+   ]
+  },
+  {
+   "useropt": "USEROPT_CD_WARNINGS",
+   "control_id": "hudWarnings",
+   "label": "[HUD] onscreen warnings",
+   "hint": "Enable/disable onscreen warnings",
+   "control": "switchbox",
+   "values": [
+    {
+     "value": false,
+     "label": "No"
+    },
+    {
+     "value": true,
+     "label": "Yes"
+    }
+   ],
+   "gameparams_key": "hudWarnings",
+   "preset_values": {
+    "arcade": true,
+    "realistic": true,
+    "hardcore": false
+   },
+   "writes": [
+    {
+     "location": "public.mission",
+     "field": "custDifficulty",
+     "type": "table",
+     "how": "one key per toggle (gameparams_key) in the room data"
+    }
+   ],
+   "source": [
+    "gui.vromfs.bin_u/scripts/options/optionsext.nut:3373"
+   ]
+  }
+ ],
+ "read_but_not_offered": [
+  {
+   "useropt": "USEROPT_FRIENDS_ONLY",
+   "label": "Friends-Only Game",
+   "writes": "public.friendOnly, mission isPrivate, public.allowJIP = not value",
+   "note": "Read by briefing.nut:420-426, but getBriefingOptions never adds it. A custom battle always sends friendOnly=false."
+  },
+  {
+   "useropt": "USEROPT_MIN_PLAYERS",
+   "label": null,
+   "writes": "mission minPlayers (not copied to the room)",
+   "note": "Read, never added."
+  },
+  {
+   "useropt": "USEROPT_ROUNDS",
+   "label": "Rounds and flyouts",
+   "writes": "mission rounds (not copied to the room)",
+   "note": "Read, never added."
+  },
+  {
+   "useropt": "USEROPT_AUTOBALANCE",
+   "label": null,
+   "writes": "-",
+   "note": "Defined, never added. autoBalance in a mission file stays in the file."
+  },
+  {
+   "useropt": "USEROPT_TAKEOFF_MODE",
+   "label": "Mission Start",
+   "writes": "public.mission.takeoffMode",
+   "note": "Dynamic campaign only (briefing.nut:83-87). A custom battle sends the stored default."
+  },
+  {
+   "useropt": "USEROPT_SKIN",
+   "label": null,
+   "writes": "-",
+   "note": "Not for versus missions (briefing.nut:164)."
+  }
+ ],
+ "other_room_fields": [
+  {
+   "field": "public.creator",
+   "type": "string",
+   "value": "host nick",
+   "source": "sessionlobbymanager.nut:750"
+  },
+  {
+   "field": "public.missionURL",
+   "type": "string",
+   "value": "\"\" or the live.warthunder.com URL",
+   "source": "briefing.nut:384-387"
+  },
+  {
+   "field": "public.userMissionName",
+   "type": "string",
+   "value": "only for a local user mission",
+   "source": "sessionlobbymanager.nut:760-761"
+  },
+  {
+   "field": "public.coop",
+   "type": "bool",
+   "value": false,
+   "source": "briefing.nut:292; sessionlobbymanager.nut:766"
+  },
+  {
+   "field": "public.hidden",
+   "type": "bool",
+   "value": "coop, or in session without allowJIP",
+   "source": "sessionlobbymanager.nut:582"
+  },
+  {
+   "field": "public.chatPassword",
+   "type": "string",
+   "value": "16 random characters",
+   "source": "sessionlobbymanager.nut:809"
+  },
+  {
+   "field": "public.connect_on_join",
+   "type": "bool",
+   "value": "false for custom battles (they have a lobby)",
+   "source": "sessionlobbymanager.nut:545"
+  },
+  {
+   "field": "public.mission._gameMode",
+   "type": "int",
+   "value": "GM_SKIRMISH, 12 [inferred from the whitelist default and the enum order]",
+   "source": "sessionlobbymanager.nut:121; gamemodenativeconsts.nut"
+  },
+  {
+   "field": "public.mission._gameType",
+   "type": "int",
+   "value": "native GT_ bit mask [unknown value]",
+   "source": "sessionlobbymanager.nut:764"
+  },
+  {
+   "field": "public.mission.originalMissionName",
+   "type": "string",
+   "value": "name without postfix",
+   "source": "sessionlobbymanager.nut:751"
+  },
+  {
+   "field": "public.mission.keepOwnUnits",
+   "type": "bool",
+   "value": "mission editSlotbar.keepOwnUnits, else true",
+   "source": "sessionlobbymanager.nut:749"
+  },
+  {
+   "field": "public.mission.locName / locDesc",
+   "type": "string",
+   "value": "copied from the mission",
+   "source": "sessionlobbymanager.nut:161-162"
+  },
+  {
+   "field": "public.referees / public.spectators",
+   "type": "uid[]",
+   "value": "READ by the client: these users are locked as spectators. The stock UI never writes them",
+   "source": "sessionlobbymanager.nut:411-424"
+  },
+  {
+   "field": "public.teamA.players / public.teamB.players",
+   "type": "uid[]",
+   "value": "READ by the client: fixes the team of these users. The stock UI never writes them",
+   "source": "sessionlobbymanager.nut:426-440"
+  },
+  {
+   "field": "public.externalSessionId",
+   "type": "string",
+   "value": "kept by the client if set",
+   "source": "sessionlobbymanager.nut:810"
+  },
+  {
+   "field": "create_room.blacklist",
+   "type": "uid[]",
+   "value": "host block list",
+   "source": "sessionlobbyactions.nut:350-352"
+  }
+ ]
+}

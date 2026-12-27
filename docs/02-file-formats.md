@@ -991,6 +991,18 @@ CDK Mission Editor writes. [verified, datamine and official wiki]
   A session runs from a mission URL under Custom battles; the host needs
   "initiator" status, given after a shop purchase over 10 USD/EUR.
   (https://wiki.warthunder.com/cdk/launch_custom_mission)
+- The room holds only the URL (`public.missionURL`) and the options, not the
+  mission body. The client scripts have no rule for the host, the extension or
+  https. Community sites serve missions from their own domains. The client keeps
+  a file by its URL, so use a new URL for each version. [datamine 2.61; live room
+  list, 2026-12]
+- User-made maps work in single player only. A room mission needs a shipped
+  level. (https://wiki.warthunder.com/cdk/launch_custom_mission)
+- Tickets, vehicle counts (`customRules`) and spawn cost (`customSpawnScore`)
+  exist only in the file. The room options cannot set them. [datamine 2.61]
+- User missions refuse these actions: `changeUnit`, `systemCommand`,
+  `playerToggleHero`, `missionRestart` and `unitSetComponent`. [client strings
+  2.63]
 - The full editor list of events, conditions and actions is in the datamine at
   `webUi.vromfs.bin_u/internal/editor.blkx` (keys `events`, `conditions`,
   `actions`; each points to a `*.scheme.nut` that the datamine does not hold).
