@@ -403,7 +403,6 @@ generated name.
   section name varies ("Locations and Missions", "Location and mission
   updates", ...). Entries from 2020 can have no headings at all.
 - There is no RSS or JSON feed on the site (`/en/rss`, `/en/news/rss` return 404).
-  A separate Gaijin service has a public JSON feed. See "JSON feed" below.
   The forum (Discourse) category `official-news-and-information` (id 7) carries
   the same patch notes: `/c/official-news-and-information/7.json` lists the topics and
   `/t/<id>.json` returns the post HTML (`cooked`) with the same h2/ul layout.
@@ -418,28 +417,6 @@ generated name.
   2026-08-17) clause 4.3.5 forbids scraping or processing site text for any
   AI/LLM tool without written permission. Clause 4.3.2 forbids copying or
   publicly displaying site material.
-
-### JSON feed of the patch notes
-
-[verified 2026-12, plain HTTP GETs with no login]
-
-- List: `https://newsfeed.gap.gaijin.net/api/patchnotes/warthunder/<lang>/?platform=pc`,
-  40 entries per page (`&limit=N`, 100 at most), newest first. `&page=N` gives older
-  pages. A page past the
-  end gives an empty `result`.
-- Entry: `.../patchnotes/warthunder/<lang>/<id>?platform=pc`. The ids are not the
-  ids of the website changelog.
-- The answer is `{"status":200,"result":...}`. A list entry holds `id`, `date`,
-  `title`, `titleshort`, `kind` (`patchnote` or `news`), `rev`, `tags`, `thumb`
-  and `targets`. A patch note can also hold `type` (`major` or `minor`) and
-  `version` (for example `2.63.0.47`).
-- The `content` of an entry is a list of blocks `{"t": <type>, "v": <value>}`.
-  Seen types: `h1`, `h2`, `paragraph`, `list`, `image`, `sep`.
-- Other games use the same service, for example `enlisted` and `crossout` in place of
-  `warthunder`.
-- The server caches an answer for 60 s (`max-age=60`).
-- The service is the Newsfeed of the Gaijin Application Platform:
-  https://gaijinentertainment.github.io/gaijin-application-platform/newsfeed/about_newsfeed.html
 
 ## Research tree economy
 
