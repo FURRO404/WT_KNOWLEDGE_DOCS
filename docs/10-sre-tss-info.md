@@ -782,6 +782,42 @@ Tue 24.02, but the game kept the Thursday rhythm and changed on Thu 26.02.
 The match data cannot show the exact minute of a change that falls between the
 two slots, because no matches are played then.
 
+**The calendar is in the game data.** `char.vromfs.bin_u/config/clan_rewards.blkx`
+lists the season starts in `seasons`: day 1 of months 1, 3, 5, 7, 9 and 11
+[datamine]. The server gives the exact times in the squadron block
+([05-char-server-api.md](05-char-server-api.md) section 3.4.2). A season runs
+from 00:00:00 UTC on the 1st to 23:59:59 UTC on the last day. The awards have the
+time 00:00 UTC after the end. [verified, seasons 1 to 63]
+
+| Season id | Dates | Name |
+|---:|---|---|
+| 1 | 2016-08-08 to 2016-08-31 | first season |
+| 3 | 2016-11-01 to 2017-01-01 | the only later season with a different end |
+| 4 | 2017-01-02 to 2017-02-28 | 2017-I |
+| 58 | 2026-01-01 to 2026-02-28 | 2026-I |
+| 62 | 2026-09-01 to 2026-10-31 | 2026-V |
+| 63 | 2026-11-01 to 2026-12-31 | 2026-VI |
+| 64 | 2027-01-01 to 2027-02-28 | 2027-I [inferred] |
+
+From season 4: `id = 4 + 6 * (year - 2017) + (month - 1) / 2`, where `month` is
+the odd start month.
+
+**Posted max BR per week in 2026** (from the forum post of each season):
+
+| Season | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | last days |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2026-I | 14.3 | 12.0 | 11.0 | 10.0 | 9.0 | 8.0 | 7.0 | 6.0 | 5.0 |
+| 2026-II | 14.3 | 12.0 | 10.7 | 9.7 | 8.7 | 7.3 | 6.3 | 5.7 | 4.7 |
+| 2026-III | 14.3 | 12.0 | 11.0 | 10.0 | 9.0 | 8.0 | 7.0 | 6.0 | 5.0 |
+| 2026-IV | 14.7 | 12.0 | 10.7 | 9.7 | 8.7 | 7.3 | 6.3 | 5.7 | 4.7 |
+| 2026-V | 14.7 | 12.0 | 11.0 | 10.0 | 9.0 | 8.0 | 7.0 | 6.0 | 5.0 |
+| 2026-VI | 14.7 | 12.0 | 10.7 | 9.7 | 8.7 | 7.3 | 6.3 | 5.7 | 4.7 |
+
+Seasons I, III and V use one list of steps, and seasons II, IV and VI use the
+other list. Only the cap of week 1 changes, with the top BR of the game. If the
+pattern holds, 2027-I uses the list of season V, with steps on Fridays (Jan 8,
+15, 22, 29, Feb 5, 12, 19, 26). [inferred, not posted as of 2026-12-27]
+
 ### 9.7 Vehicles per player and mission modes [verified, 300 server replays, 2026-11]
 
 - Squadron Realistic Battles give each player one vehicle per match. There is
@@ -800,3 +836,52 @@ two slots, because no matches are played then.
   unit.
 - Mission modes seen (difficulty `realistic`): Domination 76%, Conquest #1 18%,
   Conquest #3 3%, Conquest #2 3%.
+
+### 9.8 The live mode rules: max BR and slot times [verified, 2026-12-27, US slot]
+
+The matching server gives the rules of the open squadron battle mode
+(`match.fetch_game_modes_info`, see
+[12-matching-server.md](12-matching-server.md) section 11). The mode is in the
+list only while its slot is open. Any logged-in account can read it.
+
+- **Max BR.** `teamA.forbiddenCrafts[].mranks` is `{"min": 15, "max": 43}`. The
+  range is the forbidden ranks, so the highest permitted rank is `min - 1` = 14.
+  `BR = rank / 3 + 1`, so 14 is BR 5.7. This agrees with the posted cap of that
+  week.
+- **Slot times.** `endTime` was 07:00 UTC of the same day, and `startTime` was
+  01:00 UTC of the next day. The US slot is thus 01:00 to 07:00 UTC.
+- This read shows a cap change in the game itself, with no need for the forum
+  post. It does not show the caps of later weeks.
+- **Matchmaking.** `balancerMode` is `elo`. `minEloRange` 200, `maxEloRange`
+  800, `eloIncSpeed` 2.0, `minWaitTime` 90, `maxWaitTime` 300,
+  `allowSameClanInTeams` false. The names suggest that the rating window grows
+  from 200 to 800 with the wait. [inferred]
+- **Teams.** `minTeamSize` and `maxTeamSize` are 8. `minSquadSize` is 1 and
+  `maxSquadSize` is 8. The shared pool of a team permits 8 spawns, with at most 8
+  tanks and 4 aircraft, and 1 spawn for each player.
+- **Maps.** The pool had 203 missions (Domination and Conquest).
+- `disabled` and `visible` were both false while the mode was open. Do not use
+  them to find out if the slot is open.
+
+### 9.9 Season awards [datamine, `char.vromfs.bin_u/config/clan_rewards.blkx`]
+
+This file holds the season awards. The game reads its award list from it, and not
+from the older gold values in the `clanDuel` block (section 9.4).
+
+| Place | Gold | Tier |
+|---|---:|---|
+| 1 | 30000 | `place1` |
+| 2 | 20000 | `place2` |
+| 3 | 10000 | `place3` |
+| 4 to 5 | 4000 | `top5` |
+| 6 to 10 | 3500 | `top10` |
+| 11 to 20 | 3000 | `top20` |
+| 21 to 50 | 0 | `top50` |
+| 51 to 100 | 0 | `top100` |
+
+- Each tier gives a tag decoration. Places 1 to 10 also give decals. Each tier
+  has a medal for the players.
+- `topPlayersRewarded` is 20.
+- A squadron rating of 1000 gives the common tag decorations.
+- The awards are for realistic battles only (`historical`). Awards for arcade
+  battles are in the logs up to season 27 (2020-11 to 2020-12). [verified]

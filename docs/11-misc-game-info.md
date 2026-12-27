@@ -424,7 +424,8 @@ generated name.
 [verified 2026-12, plain HTTP GETs with no login]
 
 - List: `https://newsfeed.gap.gaijin.net/api/patchnotes/warthunder/<lang>/?platform=pc`,
-  40 entries per page, newest first. `&page=N` gives older pages. A page past the
+  40 entries per page (`&limit=N`, 100 at most), newest first. `&page=N` gives older
+  pages. A page past the
   end gives an empty `result`.
 - Entry: `.../patchnotes/warthunder/<lang>/<id>?platform=pc`. The ids are not the
   ids of the website changelog.
@@ -434,6 +435,8 @@ generated name.
   `version` (for example `2.63.0.47`).
 - The `content` of an entry is a list of blocks `{"t": <type>, "v": <value>}`.
   Seen types: `h1`, `h2`, `paragraph`, `list`, `image`, `sep`.
+- Other games use the same service, for example `enlisted` and `crossout` in place of
+  `warthunder`.
 - The server caches an answer for 60 s (`max-age=60`).
 - The service is the Newsfeed of the Gaijin Application Platform:
   https://gaijinentertainment.github.io/gaijin-application-platform/newsfeed/about_newsfeed.html

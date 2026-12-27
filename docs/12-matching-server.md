@@ -487,10 +487,17 @@ Test [observed, 2026-12-21, an account with no contacts]:
 * A mode id is the 32-bit FNV-1 hash (multiply by 16777619, then xor with the
   byte; start value 2166136261) of the mode name followed by the mode tag. This
   matched all 85 modes of the digest.
-* The squadron battle mode (`clan_battles_2_m`) was not in the digest at night,
-  and 225 guessed ids (the name with each known tag) found nothing. The mode is
-  probably hidden outside the squadron battle slots. Check the digest during a
-  slot. [not tested in a slot]
+* The squadron battle mode is in the digest only while its slot is open.
+  `clan_battles_2_m` (tag `common`, id 229923565) was in the list at 01:10 UTC,
+  in the US slot. At the same time a read of `clan_battles_2_e` by its id
+  (2384908901) gave an empty list. The read gives the max BR and the slot times:
+  see [10-sre-tss-info.md](10-sre-tss-info.md) section 9.8. [verified 2026-12-27,
+  US slot only]
+* Modes that open and close carry `startTime` and `endTime`, Unix seconds UTC.
+  For an open mode, `endTime` is the close of this window and `startTime` is the
+  next opening, so `startTime` is the larger value.
+* `fetch_game_modes_info` accepts `byId` only. `byName` and `byEconomicName`
+  give an error.
 * The map of a
   running battle is in no call. A lobby room has `public.mission`. Friend
   presence has a `mission` field in `in_game_ex` (section 8, contacts only).

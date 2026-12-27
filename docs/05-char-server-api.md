@@ -224,6 +224,13 @@ key for `kid`, then `iss` and `exp`.
   token that was not expired]
 * The docs say that the refresh also updates `nick` and `tgs`, and that it
   accepts an expired token. [documented]
+* `POST https://login.gaijin.net/proxy/oauth/exchange` with the header
+  `Authorization: Bearer <game JWT>` and an empty JSON body gives an `id_token`.
+  It lives 1 hour and holds `sub` (the uid), `nickname` and `email`. The
+  `char` server is not one of its audiences. [verified 2026-12]
+* The permission calls (`/api/permissions/user/info`, `/api/permissions/meta/data`)
+  need the header `Factor`: the `client` value of the login. A missing factor
+  gives `wrong token factor hash`. [verified 2026-12]
 * A `GET /json` read answers the JSON errors `TOKEN_EXPIRED` or
   `INVALID_TOKEN` when it rejects the token (section 2.5). Treat these two
   codes as the signal to log in again. [verified]
@@ -247,6 +254,11 @@ result. The program never sees the password. The host is `login.gaijin.net`.
    On `OK`, the answer holds the fields of section 1.3.
 4. `POST /proxy/api/gameSession/closeGsid` with `gsid` and `status`
    (`Success` or `Error`).
+
+Send the fields as a form, not as JSON. The docs show JSON, but the server then
+answers `Empty game session ID`. `getGsid` does not check `gapp_id`: a made-up
+id also gives a `gsid`. The poll answers `RETRY` after about 30 s. [verified
+2026-12; the full login is not tried]
 
 The poll must come from the IP address that made the session. If the first
 request sent a `public_key` (RSA, base64), the later requests carry a
@@ -611,6 +623,35 @@ exactly 100 ids of 63 bits.
 * Not known: how the id is made, and whether the opposing squadron gets the same
   id at the same moment (the opponent was often outside the top 100).
 
+#### 3.4.2 Past season results in the squadron block [verified, 2026-12]
+
+`cln_clan_get` and each row of `cln_clan_get_leaderboard` also hold the season
+awards of the squadron. Thus 10 leaderboard calls of 200 rows give the past
+places of the top 2000 squadrons.
+
+| Field | Meaning |
+|---|---|
+| `clanRewardLog` | one block per award, key `seasonId<N>_<tier>` (`top5`, `till10`, `till20`, `till50`, `till100`). Absent when the squadron has no award. |
+| `clanSeasonRewards` | the newest place award, `regaliaTags` is the tier |
+| `clanSeasonRatingRewards` | the award of the current season for 1000 points (`regaliaTags` `common`). It holds the id, start and end of the current season. |
+| `clanBestRewards` | the awards that the squadron shows on its page |
+| `clanRewardRatingPerUser_<N>` | `d<day>` blocks for season N. The day number is days since 1970-01-01. |
+| `currentTagRegalia` | the tag decoration in use |
+
+Each `clanRewardLog` block holds:
+
+| Field | Meaning |
+|---|---|
+| `seasonId` | season number since the first season |
+| `seasonStartTimestamp`, `seasonEndTimestamp` | start and end, Unix seconds UTC |
+| `numInYear` | 0 to 5. The game shows it plus 1 as a Roman numeral. |
+| `t` | time of the award |
+| `titles` | `<place>@<difficulty>`, for example `place3@historical`, `top50@historical`. It can be a list. |
+| `type` | `worldWar` for a World War award. These have their own season ids. |
+
+Only squadrons that still exist show their past places. Section 9 of
+[10-sre-tss-info.md](10-sre-tss-info.md) gives the season calendar.
+
 ### 3.5 `cln_clan_find_by_prefix`: squadron search
 
 Headers: [verified]
@@ -896,6 +937,76 @@ account's 1315 resources, 16 had a listing.
 site's route `market/:app_id/:item_hash_name`. `/?a=<app>&n=<hash>` redirects
 there. [verified from the site bundle]
 
+### 3.14 The userstat server: battle pass, seasons and event progress
+
+[verified 2026-12, reads with the token of the own account] The stats,
+contacts, inventory and leaderboard services of the game are the general
+services of the Gaijin Application Platform (GAP).
+
+    POST https://userstat-proxy-01.gaijin.net/char   (also -02)
+    action: <name>
+    token: <JWT>
+    appid: 1067
+
+There is no body. The answer is JSON: `{"response": {...}}`.
+
+| Action | Gives |
+|---|---|
+| `GetTablesInfo` | the time tables: `interval` and `prevInterval`, each with `start`, `end` and `index` |
+| `GetUserStatDescList` | the definition of every stat and unlock. The game also sends the header `language`. |
+| `GetStats` | the stat values of the own account, per table and mode |
+| `GetUnlocks` | the progress of the own unlocks: `stage`, `lastRewardedStage`, `progress`, `nextStage`. The game sends the header `changedSince` to get only the changes. |
+
+* The table `seasons` is the battle pass season. `index` is the season number.
+  Season 25 is 2026-10-21 12:00 to 2027-01-20 11:59:59 UTC. The table
+  `21d_cycle_game_pass` is a cycle of 21 days.
+* The battle pass is in `GetUserStatDescList` as unlocks:
+  `battlepass_season_common_<N>` and `battlepass_season_premium_<N>` (151 stages
+  each in season 25), `battlepass_season_wbshop_<N>` (the Warbond shop levels),
+  and `battlepass_season_<N>_challenge_<1..14>` and `_challenge_all`.
+* A stage holds `progress` (the needed value) and can hold `rewards`, a map from
+  item definition id to count. `GetItemDefsClient` (section 3.13) gives the
+  names, for example `740018` = "400 Warbonds". With two ids in the request, the
+  answer held only these two definitions.
+* The answer holds the current season only. The next season was not there 24
+  days before its start.
+* The config format of stats, unlocks, tables and modes is public:
+  https://gaijinentertainment.github.io/dev-portal/
+
+### 3.15 World War and custom event leaderboards
+
+World War is not active. Players report no season for years. The newest World
+War award in the reward logs of 2000 squadrons (section 3.4.2) is from
+2020-07-20. The server still answers with the old tables, and its `startTime`
+is only the time of the last calculation. Do not read it as a sign of activity.
+
+[verified 2026-12] `cln_get_leaderboard_json` works on `POST /char` with the
+headers `action`, `token` and `appid`, and a JSON body:
+
+    {"gameMode": "ww_users", "table": "season", "category": "rating",
+     "start": 0, "count": 100, "resolveNick": 1, "platformFilter": "",
+     "valueType": "value_total"}
+
+* `appid` 1134 is World War. `appid` 1231 is the custom event leaderboards.
+  1067 gives `INVALID_APPID`.
+* `cmn_get_global_leaderboard_modes_json` with the same `appid` and no body
+  lists the `modes`, `tables` and `groups`.
+* World War modes: `ww_users`, `ww_users_manager` (commanders) and
+  `ww_users_clan` (needs `group`, the squadron id). A suffix selects a map and a
+  country, for example `ww_users__fulda_gap_wwmap__country_ussr`.
+* World War tables: `season`, and `day1` to `day10`.
+* `tableIndex` selects a season. The previous season also answered, with
+  `"history": 1` in the `$` block.
+* Custom event tables in 2026-12: `snail_cup` and `snail_cup_training`, mode
+  `stats`, categories such as `score_rating` and `wins`.
+* The answer is a map from nick (or uid, with `resolveNick` 0) to a row. `idx`
+  is the place from 0, `_id` is the uid. Each stat is `{"value_total": n}`. The
+  first row has a `$` block with `total` (the number of players), `startTime`
+  and `deltaTime` (the time and the length of the last calculation).
+* One request gives 256 rows at most. Use `start` for the next page. One World
+  War season held 324,293 players.
+* A bad `category` gives `INVALID_VALUE` and names the category.
+
 ---
 
 ## 4. State-changing actions
@@ -1084,8 +1195,8 @@ Login codes: see section 1.5.
 
 * Whether `refreshJwt` (section 1.7) accepts an expired token, how often a token
   can be refreshed, and the new life for an account with 2FA.
-* Whether the browser login (section 1.8) accepts the War Thunder app id, and
-  the life of the token that it returns.
+* Whether the browser login (section 1.8) returns a War Thunder token for
+  `gapp_id` 50278, its life, and whether the `char` server accepts it.
 * The two-step login (section 1.4) is from the source only. The meaning of
   `hasWTR` is not known.
 * The URL of the session-token login, and whether a third-party client can use
