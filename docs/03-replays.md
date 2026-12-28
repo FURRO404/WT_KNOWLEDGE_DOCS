@@ -833,9 +833,11 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   were 19 and 60 bytes (0.83 M streams). [verified, 2026-11]
 - The packed position in the state is two `uint32` a and b: 22-bit x
   (a >> 10), 20-bit y ((a & 0x3FF) << 10 | b >> 22) and 22-bit z
-  (b & 0x3FFFFF). x and z map to ±36,000 m, but y maps to −100 to +7,900 m. A
+  (b & 0x3FFFFF). x and z map to ±36,000 m, but y maps to −100 to +7,900 m.
+  That y is relative to the level `water_level`: add `water_level` to get the
+  world height (ground units only, see `07-terrain-maps-and-missions.md`). A
   reader that leaves out the −100 puts each ground vehicle 100.0 m too high.
-  The 0xF030 spawn position is a check. [verified, 2026-12]
+  [verified, 2026-12]
 - A bit before the state tells if it is delta-compressed. A compressed state
   is a block with its own length. A reader can skip a state that it cannot
   decode, or whose base packet is missing, and still read the aim point, the
@@ -2331,7 +2333,11 @@ fields" below). 0xF0BD has `uint8` barrel, `uint8` slot and
   mirrored). [verified, 2 ground battles of game 2.61, 2026-11]
 - **Aircraft use another scale.** The 0xF0E9 hit point of an aircraft is
   value × 300 / 32767 m. The point in 0xF13E of the same hit gives the factor
-  300 as the median on all three axes (2,429 points on x). Ground vehicles
+  300 as the median on all three axes (2,429 points on x). Wingspans agree:
+  the farthest sideways hit reached 95 to 99.5 % of the flight model half span
+  on the Tu-2, SB2C-4, Saab T18B and TIS (MA) airframes checked, and
+  92 % on the PV-2D. A scale of 1 cm per step would put hits outside the wing.
+  Ground vehicles
   keep 50: the side tracks then lie 1.25 m from the centre. [verified, 78
   battles of game 2.63, 2026-12]
 - Fields 1 and 3 of 0xF15F and field 1 of 0xF0C2 hold the offender object id
@@ -2713,8 +2719,12 @@ Two client replays of custom air duels (game 2.59, 1.8 MB and 2.5 MB, header
   - 81: engine RPM (about 3,000 at full throttle on the Spitfire).
   - 75: probably manifold pressure on the props (0.6 to 2.9). It follows the
     throttle (r = 0.90–0.92).
-  - 141 and 195: engine temperatures. On the props they are probably water
-    and oil temperature in °C (60 to 139). On jets they reach about 990.
+  - 135 and 141: probably engine temperatures (oil, water or gas). 141 is
+    about 60 to 140 on props and reaches about 980 on jets. 135 showed in one
+    of 4 replays (60 to 106). Both drop back at a respawn.
+  - 195: fuel left, probably in kg. It falls through a sortie and jumps back to
+    the full value at a respawn (checked in 4 client replays: about 89 on a
+    prop, about 990 on a jet). [verified, 2026-12]
 - **Tank cameras in server replays.** A ground vehicle's player camera
   comes in MPI message 0xF0CC (`UnitCamera`), sent to the unit's own
   object, about 8 times per second for each player. In the raw packet the
