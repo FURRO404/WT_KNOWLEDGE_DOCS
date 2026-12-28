@@ -52,7 +52,7 @@ Reference data files live in the `data/` directory of the repository:
 
 - [`level_catalog.json`](https://github.com/FURRO404/WT_KNOWLEDGE_DOCS/blob/master/data/level_catalog.json)
   — every level's key, path, localized names, map extents, and per-mission
-  lists. 170 levels and 1056 missions, from datamine 2.58.0.24. See
+  lists. 173 levels and 1068 missions, from datamine 2.63.0.50. See
   [chapter 07](07-terrain-maps-and-missions.md).
 
 ## Sources

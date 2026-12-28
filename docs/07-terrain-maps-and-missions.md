@@ -743,6 +743,18 @@ Resolve every level by its stem, not by its display name. A ground level and a
 plane-only level often share one display name, for example `avg_berlin` and
 `berlin`.
 
+A winter variant is a level of its own, and it can have its own name, map box
+and pictures. `avg_rheinland_snow` is "Christmas Cologne", and `avg_rheinland`
+is "Advance to the Rhine". The tank map box of the winter level is
+`[2953, 1525]` to `[4303, 2873]`. The box of the base level is `[3040, 1591]`
+to `[4094, 2645]`. Do not use the box or the picture of the base level for a
+winter level. `avg_rheinland_snow` has one mission in the game files,
+`gamedata/missions/cta/tanks/avg_rheinland_snow/rheinland_snow_dom.blk`
+(Domination), and squadron battles use it. Its level file has no
+`customLevelTankMap` or `customLevelMap`, so the default picture names apply.
+[verified, 2.63.0.47 install, 2.63.0.50 datamine and a server replay drawn on
+the tank map, 2026-12]
+
 ### 5.2 Catalog schema
 
 The catalog ships in this repository at
@@ -793,8 +805,8 @@ level entry:
 
 The `map_coords` block is empty for a level that defines no map extent (a test
 or utility level). The build reads the datamine, so the file tracks the game
-version. The current copy holds 170 levels (153 with localized names) and 1056
-missions, built from datamine 2.58.0.24.
+version. The current copy holds 173 levels (157 with localized names) and 1068
+missions, built from datamine 2.63.0.50.
 
 Use `by_mission_path` to map a replay mission to a level. Use `by_name` and
 `by_localized_name` to map a display name to a level key.
