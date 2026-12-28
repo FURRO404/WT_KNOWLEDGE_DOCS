@@ -226,6 +226,42 @@ lmeshManager.cpp loadDump) and `prog/engine/ioSys/baseIo.cpp`. The DAE
 `dbld.py` `lmap_add`/`ltdu` path is dead code. Its offsets are wrong. Use the
 engine source for this block.
 
+### 1.5 The blocks of a level file (census)
+
+After `DBLD`, `3x64` and an `int32` texture count, a level file is a chain of
+tagged blocks: `uint32 length` (low 30 bits, counts the tag), then a 4-byte
+tag, then the body. The chain ends with `END`. A walk of all 162 level files
+of install 2.63.0.47 (2.78 GB) found 27 tags. [verified, 2026-12]
+
+| Tag | Files | Total | Content |
+|---|---|---|---|
+| `lmap` | 162 | 1119 MB | landmesh: cell meshes, landclasses, DetailMap, ray tracer |
+| `TEX` | 162 | 776 MB | embedded DDSx textures (see below) |
+| `HM2` | 101 | 327 MB | fine heightmap (section 1.2) |
+| `RIGz` | 162 | 298 MB | rendinst instances (section 2) |
+| `LMp2` | 159 | 122 MB | physmat map with decals |
+| `SCol` | 108 | 58 MB | collision data, no reader in the public engine source |
+| `SCN` | 162 | 25 MB | static render scene (bridges, lofts, river banks) |
+| `stbl` | 120 | 17 MB | spline intersection table |
+| `Lnav` | 108 | 15 MB | navigation mesh |
+| `hspl` | 120 | 12 MB | spline paths (name, then in/pos/out points) |
+| `Lnvs` | 2 | 8.5 MB | navigation data |
+| `RqRL` | 162 | 1.2 MB | list of required resources |
+| `spgz` | 120 | 1.0 MB | zstd grid of spline points |
+| `Wire` | 32 | 0.6 MB | cables: 32 bytes each, start+radius, end+sag |
+| `Obj` | 58 | 0.5 MB | objects to place (name, matrices) |
+| `FRT` | 1 | 0.4 MB | ray tracer dump |
+| `OCCL`, `WCol` | 31, 30 | 0.3 MB each | occluders; water collision |
+| `eVER`, `DxP2`, `TEX.`, `WBBX`, `wt3d`, `lmct`, `d2co`, `Lnv2` | | small | version, texture pack list, world box, water marker, colour settings |
+
+- In all 61 `avg_*` levels the `TEX` block holds one texture,
+  `<level>_lightmap*`, DXT5 with a full mip chain: 2048x2048 in 50 levels and
+  4096x4096 in 11. In the public engine source this texture holds the land
+  normal (x, z in the green and alpha channels) and ambient occlusion (blue).
+- All 61 `avg_*` levels have an `HM2` block. Grid and cell size: 2048x2048 at
+  2 m in 49 levels, 2048x2048 at 1 m in 6, 4096x4096 at 1 m in 2, 4096x4096
+  at 0.5 m in 2, 1024x1024 at 2 m in 1, and 2048x2048 at 4 m in 1.
+
 ---
 
 ## 2. Props and rendinsts
