@@ -1314,6 +1314,14 @@ percentile). The path turns at most about 23–28°/s at every speed from 40 to
 
 ---
 
+### `MaxFuelMass0` includes the drop tanks
+
+`Mass.MaxFuelMass0` can include drop tanks. On the EF-2000 it is 7110 kg, the
+sum of all ten `Parts.tank<n>_capacity` values. Tanks 8 to 10 (820 kg each) are
+the drop tanks, so the internal fuel is 4650 kg. Subtract the drop tanks before
+you use it as internal fuel. [verified in the datamine for the EF-2000,
+2026-12]
+
 ## 7. Ground mobility, crew skills and spawn cost inputs
 
 From the datamine, 2026-11. The key names are checked. The runtime use is

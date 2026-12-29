@@ -1960,9 +1960,25 @@ flat outside:
   missiles that do not loft are 6 to 8 % short. AIM-120A/B 12.5 % short,
   R-77 9 %, AIM-7M 9 %, MICA-EM 10 %, AIM-54A 62 %. The radar shortfall is
   larger head-on, which points to the loft climb or a different curve.
-- Below M0.8 the curve has no data. The value is held flat.
+- Below M0.8 the fit has no data. Use the game curve below.
 
-Status: **Partial**. The curve is a fit, not the game table.
+**Game curve.** The client holds a closed formula for `f(M)`:
+
+```
+M < 0.61       f = 0.308
+0.61 .. 1      f = 0.505 * (M - 0.61)^2.31 + 0.308
+1 .. 1.4       f = 0.4485 * (M - 1)^0.505 * exp(-5.68 * (M - 1)) + 0.551
+1.4 .. 4       f = M / ((0.356 * M + 2.237) * M - 1.4)
+M >= 4         f = 0.302   (this cap is not checked)
+```
+
+The constants (except the cap) sit next to each other in the Linux client, and
+the formula agrees with the fit above to about 5 % at worst (M2.5: 0.390
+against 0.412). [verified, 2026-12] The launch tables were not run again with
+this formula.
+
+Status: **Partial**. The zero-lift curve is known; the drag from angle of
+attack is not verified.
 
 ### 6.4 End of flight (open)
 

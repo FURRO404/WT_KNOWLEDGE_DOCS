@@ -708,11 +708,16 @@ offset  size  field
 0x00    4     magic "GRP2"
 0x04    4     size of the table area after this 16-byte header
               (the tables and names all sit in the first u32+16 bytes)
+0x0C    4     file size minus 16
 0x10    4+4   name table: file offset, count (one u32 file offset per name,
               each a zero-terminated string)
 0x20    4+4   entry table: file offset, count (12 bytes per entry)
+0x30    4+4   third table: file offset, count (12 bytes per entry, same count
+              as the entry table; content not verified)
 entry   +0 u32 class id, +4 u32 file offset of the data, +8 u16 name index
 ```
+
+The 0x0C and 0x30 fields held in 400 of 400 local packs [verified, 2026-12].
 
 Entries are in file order, so a resource's data runs from its offset to the
 next entry's offset (the last one to the end of the file). A reader that wants
