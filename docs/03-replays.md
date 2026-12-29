@@ -319,6 +319,24 @@ decompiled client reader]
   bits).
 - The weapon count is zigzag: a reader that takes it as a plain varint reads
   twice the count and fails.
+- Packed `uint32` attitude, sign and magnitude [verified, 2026-12, 112,823
+  samples of 3 air battles]:
+
+  | Angle | Magnitude bits | Scale | Sign bit |
+  |---|---|---|---|
+  | heading | 19-28 | / 1023 x pi | 31 |
+  | pitch | 10-18 | / 511 x pi/2 | 30 |
+  | roll | 0-9 | / 1023 x pi | 29 |
+
+  The nose from these angles is a median 1.9 deg from the flight path (p90
+  9.3 deg). The roll sign was checked against the lift direction.
+- Target-designation record, first part: `uint8`, `uint8`, a bit (when set,
+  3 `float`), a bit `packed`, 3 `float`, then 3 `int16` when `packed` is set,
+  else 3 `float`. The 3 `float` that are always present are the target
+  position (median 38.6 m from the named unit, 53,243 records). The 3 `int16`
+  are the target velocity RELATIVE to the own aircraft, scale 4000 / 32767
+  m/s (direction error median 0.17 deg). [verified, 2026-12, 8 air and 6
+  squadron battles, only for records whose trailing `uint32` names a unit]
 
 **Sync layout change in game 2.63.** [verified, 2026-12, on 78 server replays
 of version `0x00018C37`; the first version with the change is not known, it is
@@ -1217,7 +1235,7 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   | `uid` | `int` | Unit id (low 11 bits). The kill record and the flight stream use it. |
   | `unit__className` | string | Vehicle: `spitfire_f24`, `tankModels/fr_amx_m4`, `ships/jp_destroyer_yugumo`, `structures/ussr_122mm_m30`, or `dummy_plane`. |
   | `unit__playerId` | `int` | Player slot index: the order of the `player` blocks in the results BLK (13 of 15 in a battle with bots; a sort of the uids as text matches only when the battle has no bots). `-1` for a unit with no player. |
-  | `unit__missionName` | string | Mission slot, for example `t1_player05_0`. A support unit adds a suffix, for example `t1_player05_0_support_0005cc01`. |
+  | `unit__missionName` | string | Mission slot, for example `t1_player05_0`. A support unit adds a suffix, for example `t1_player05_0_support_0005cc01`. In random battles `t1_playerNN` has `unit__playerId` NN-1 and `t2_playerNN` has 16 + NN-1 (10 of 10 battles). The prefix is NOT the team: both prefixes hold both teams. Squadron battles use `t1_player01` to `16` for both teams; 2 of 8 had shifted slots, so read `unit__playerId` when it is present. [verified, 2026-12] |
   | `team` | `int` | Team. |
   | `unitType` | `int` | 0 aircraft, 3 tank, 5 ship, 8 fortification. |
   | `ownedByPlr` | entity id | The player entity. |
@@ -1660,6 +1678,11 @@ plus `NetMsg`. Engine classes keep the name of the engine source.
   `0x93a6ec2c` `EventShipWaterNetSync` (`uint8`, float list), `0xba3383c0`
   `EventShipBreachesNetSync` (`uint8`, point4 list, int list, float list),
   `0x41d8dea8` `EventAmmoStowageNetSyncReplanishmentReset` (`int`, `float`).
+- List shapes [verified, 2026-12; the meanings are not checked]: the
+  `EventFireSystemNetSync` int list is triples (1,215 of 1,215), and a burning
+  unit can have an empty list; `EventShipBreachesNetSync` has N point4, 3N
+  ints and 3N floats (731 of 731); the `EventShipWaterNetSync` float count is
+  even (953 of 953).
 - The projectile props id is a small number that changes in each battle.
   Some ids have bit 27 set.
 
@@ -2049,7 +2072,22 @@ the turret's own axes. About every 0.5 s while the gun fires. [verified,
 0xF075 has no fields and starts the service. About 2.3 s later 0xF077 comes
 with one `uint8` of bits. Bit 4 is a refuel (0xF0F9 `UnitRefuel` at the same
 millisecond) and bit 2 is a rearm (0xF054 `UnitRearm`). This was so in 48 of
-48. Bit 1 is probably a repair. [verified for bits 2 and 4, 2026-12]
+48. Bit 1 is a repair (0xF033 `UnitRepair`). In the same millisecond the
+order is 0xF033, 0xF054, 0xF0F9 for the bits that are set, then always one
+more 0xF033. So 0xF033 alone does not prove a repair. [verified, 2026-12, 24
+services]
+
+**0xF028 `RunTriggerAction`.** Object 0x5802. Field 1: `uint8` length and the
+action name. Field 2: varint size and a binary BLK (first byte 1). Field 3:
+varint bit count and a list of `uint16`. Actions seen: `unitAttackTarget`
+(nearly all), `unitWakeUp`, `unitPutToSleep`, `unitSetIndication`,
+`unitSetProperties`. Only `unitAttackTarget` had a filled `uint16` list; its
+meaning is not checked. [layout verified, 2026-12, 8,207 of 8,207 messages]
+
+**0xF0C3 `MessageStartGame`.** 17 to 66 copies per battle. `double` at +3:
+battle time in seconds (median 0.020 s or less from the packet time). `uint8`
+N at +11 (7 to 13 seen), a varint bit length of 32N, then 4N bytes that are the
+same in all copies of a battle; their meaning is unknown. [verified, 2026-12]
 
 #### Units in general
 
