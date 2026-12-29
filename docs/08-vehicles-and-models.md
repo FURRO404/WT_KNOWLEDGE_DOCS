@@ -300,6 +300,16 @@ body/turret/gun by mesh-object name, then pick the `_<part>_c` map. For a
 single-atlas vehicle, use the whole-vehicle texture and mark the entry
 `"wholeTex": true`.
 
+Texture slots of the `dynamic_masked_tank` shader [read from data, 2026-12]:
+slot 0 is the colour with the paint mask in alpha, slot 1 the camouflage, slot 2
+the normal map (x in alpha, y in green, smoothness in red, metal in blue), slot 3
+ambient occlusion in green. The camouflage uses the second UV set.
+
+Bone index 255 in a skinned vertex means "no bone". An aircraft model in its
+rest pose has the gear up. The objects `prop01`, `prop02` and `prop03` are the
+propeller at rest, at slow speed and at full speed: draw only one of them.
+[read from data, 2026-12]
+
 ### 2.4 Output
 
 Per resource, the camo extractor writes:

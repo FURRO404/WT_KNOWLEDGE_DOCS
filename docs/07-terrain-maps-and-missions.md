@@ -248,7 +248,7 @@ of install 2.63.0.47 (2.78 GB) found 27 tags. [verified, 2026-12]
 | `Lnvs` | 2 | 8.5 MB | navigation data |
 | `RqRL` | 162 | 1.2 MB | list of required resources |
 | `spgz` | 120 | 1.0 MB | zstd grid of spline points |
-| `Wire` | 32 | 0.6 MB | cables: 32 bytes each, start+radius, end+sag |
+| `Wire` | 32 | 0.6 MB | cables: u32 count, then 32 bytes each: start, radius, end, sag in metres. A negative radius marks a torn cable. y at t (0 to 1) is the straight line plus `4 * sag * t * (t - 1)` |
 | `Obj` | 58 | 0.5 MB | objects to place (name, matrices) |
 | `FRT` | 1 | 0.4 MB | ray tracer dump |
 | `OCCL`, `WCol` | 31, 30 | 0.3 MB each | occluders; water collision |
@@ -420,6 +420,20 @@ writer of `korea_full.f32`. It flattens an oriented box sized to the decoded
 instance footprint down to the runway plane Y with a smoothstep blend. Without
 the flatten step the coarse LandRay surface buries the flat runway.
 
+Ground missions use the same object groups [read from data, 2026-12]:
+
+- `gamedata/objectgroups/<unit_class>.blk` holds a list of `node` blocks. The
+  characters `$ % * # ^ > +` in front of a node name are options, not a part of
+  the resource name.
+- A node name is a RendInst or a DynModel. The rest pose of a DynModel is the
+  GeomNodeTree `<name>_skeleton`.
+- A `++NoTreesBox...` node marks an area without trees. Its size is the length
+  of the `tm` rows. [inference]
+- A structure (`gamedata/units/structures/<class>.blk`) names its model in the
+  key `model`.
+- `missionDestroyArea` with `target_type` `permanent_rendinst` removes the
+  props of the level in an area.
+
 ---
 
 ## 3. Terrain albedo
@@ -527,6 +541,24 @@ The `DetailMap` section holds 7-byte landclass IDs per cell (32x32 cells at
 2048 m each). The blend-weight PNGs pack 4 class weights per RGBA texture. The
 slot budget is 12 across up to three atlas PNGs. The parser merges duplicate
 landclass entries, so a real class does not fall past the last slot.
+
+### 3.4 Details, trees, decals and grass
+
+Found while drawing all ground levels and comparing some with the game
+[2026-12]:
+
+- The id of a grass or detail rule is the biome index of section 3.1.
+- An absent detail texture counts as zero. It is not white and not a default.
+- The alpha of a detail texture is the weight of the paint colour on it. A
+  building with a paint palette takes one entry of the palette for each
+  instance, and only the painted parts change. If the weight is ignored, whole
+  buildings get a colour that the game does not show.
+- The random colour of a tree applies only to alpha-tested leaf materials. Bark
+  keeps its own colour.
+- The red channel of a decal `_r` texture is smoothness. On far mips it must
+  fall, or wet decals shine white from above.
+- The `_a` texture of a plant is its cut-out.
+- Grass colours in the level settings are stored with blue first.
 
 ### Packed land weight atlas (from game 2.61)
 
@@ -1067,9 +1099,19 @@ Checked against the datamine mission files, templates and ground replays,
   and the team A spawn slots are 180 to 256 m from the nearest centre. With
   radius = row 0 length, every spawn slot is inside a kill area. With
   radius = half of it, the slots would be outside. [read from data]
+- The kill areas are deadly only in simulator battles. In arcade and realistic
+  battles the templates use the same squads only to detect enemies near the
+  spawn. [read from templates, 2026-12, not checked in game]
 - `gameparams.blkx` has `maxTimeToReturnToMapForTanks` 25 (s) and
   `killDistFromBattleAreaForTanks` 5 (m). [verified keys; the meaning is an
   inference]
+
+- `gameparams.blkx` `timesOfDay` turns the mission `environment` into a time.
+  The values are fractions of the daylight: 0 is sunrise, 1 is sunset, negative
+  is night. Dawn is 0 to 0.01, morning 0.05 to 0.1, day 0.33, noon 0.55 to 0.8,
+  evening 0.9 to 0.95, dusk 0.99 to 1, night -0.17 to -0.82. The date and the
+  latitude in the level settings give the clock time. [verified keys; the
+  meaning is an inference]
 
 ### 7.3 Capture and tickets
 

@@ -646,6 +646,13 @@ FLG_ZSTD   = 0x20000000
 FLG_COMPR_MASK = 0xe0000000
 ```
 
+A few textures have a body that is shorter than the header says: the smallest
+mips are absent (example: `buoy_a_c`). Keep the complete mips. [verified, 2026-12]
+
+More flags [read from data, 2026-12]: with `0x2000` or `0x4000` only the
+largest mip is stored, so the reader must make the smaller ones. With `0x20000`
+the texture is a difference to a base texture.
+
 Oodle is not Windows-only. Two decoders exist:
 
 - `wt-tools` `ddsx_unpack` calls the game's `oo2core_6_win64.dll`, so that one
@@ -727,6 +734,12 @@ A `GameResDesc` file (`riDesc.bin` or `dynModelDesc.bin`) gives the material and
 texture names for the models. Its layout is a compressed DataBlock: a leading
 byte `2`, a 3-byte size, then a zstd stream that decompresses to a binary
 DataBlock (see Section 2). WT stores these files in `content/base/res`.
+
+A DynModel can have positions packed into its bounding box. The mark is a box
+with its minimum over its maximum. An offset and a scale (4 floats each) follow
+the box. They apply only to the vertex buffers with short positions. Buffers
+with float positions in the same model are already in metres. [verified on 3
+models, 2026-12]
 
 ### 3.5 The DBLD binary level dump (`*.bin`, DBLD)
 
