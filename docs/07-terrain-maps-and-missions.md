@@ -436,6 +436,28 @@ Ground missions use the same object groups [read from data, 2026-12]:
 
 ---
 
+#### Height of airfields and helipads
+
+The height in the mission file does not matter. The game puts an object group
+with an `airfield` block on the land when the battle starts. [verified on 662
+places in recordings of game 2.61 to 2.63, 2026-12]
+
+- A group with a `ground_level` node lies on the highest land inside the box of
+  that node, minus the height of the node in the group.
+- A group without it (all helipads, `dynaf_universal_*`) lies on the highest
+  land in a strip around the runway: as long as the first number of `size`, as
+  wide as `airfield.width`, centred on the runway. The land mesh of the group
+  (`^^` node) is then 1 m higher for a helipad and 4 m for a small airfield.
+- The rule fits most places within 0.15 m. On steep land the game is some
+  decimetres to a few metres lower than the exact maximum, so it probably takes
+  a coarse set of points.
+- The same place has the same height in every battle of one game version. The
+  game sometimes changes the airfield type of a mission: a replay from
+  2026-07 had other runway heights on `avg_karpaty_passage` (386.8 m, later
+  412.1 m).
+- A server replay has the final height, see chapter 03, "Airfields and
+  helipads".
+
 ## 3. Terrain albedo
 
 War Thunder textures the terrain with the Dagor indexed-landclass biome system.

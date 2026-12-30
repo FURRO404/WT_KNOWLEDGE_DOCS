@@ -2274,6 +2274,16 @@ bytes follow (raw size 255 or less). [verified, 2026-12]
 - The 32,768-cell grid covers the heightmap world box. [from the engine source,
   not checked]
 
+#### Airfields and helipads
+
+A type 4 packet that starts with `02 58 39 D0` describes an object of the
+mission. For an airfield or helipad the first one has the name, the class (both
+with a length byte in front) and a 3x4 float32 matrix. The next one has the tag
+`14 50 01`, one byte for the team, and then the start and the end of the runway
+as 6 float32 in world space. The heights are the final ones, after the game put
+the group on the land. The record is in the first part of the replay.
+[verified against the wheels of parked aircraft, within 0.3 m, 2026-12]
+
 #### Mission
 
 **0xF07A `MissionProgressData`.** Global 2. Field 1 `uint8` counter (+1 per

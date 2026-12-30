@@ -350,6 +350,13 @@ The base alpha is a paint-wear map, mean ≈ 0.2. A linear mix leaves tanks as
 wrecks, so the smoothstep boosts fresh paint. The paint color is the camo
 modulated by base luminance detail.
 
+**`camo_skin_tex`.** A `default_skin` or `skin` block can set this texture for a
+body texture. It has the UVs of the body and lies on the camouflage by its own
+alpha: `camo = mix(camo, skin.rgb, skin.a)` and `part = mix(part, 1, skin.a)`,
+before the camouflage goes on the body. Most of them hold only numbers and
+signs. A texture with `noskin` in the name has alpha 0 everywhere and removes
+the signs. [verified in the open engine source and on the textures, 2026-12]
+
 ### 2.7 Aircraft and cached skins
 
 Aircraft paint differs from tanks. Every aircraft skin is a full painted
