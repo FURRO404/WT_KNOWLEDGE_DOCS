@@ -1211,6 +1211,16 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   (xdotool) opened the help screen, so a click on button 6 is the safe way
   to get the gun view. While the help screen is open, the replay is paused.
   [verified in game, game 2.61, 2026-12]
+- **Hide the replay HUD.** Shift + Z in a replay hides the whole HUD, the
+  replay bar and the chat included. [verified in game, game 2.63, 2026-12]
+- **Files of 2.61 in client 2.63.** Client 2.63.0.50 (version `18c37`)
+  refuses a `18c2d` file as recorded in an older version. With only the
+  header version changed, the client crashed. Two changes were found: 0xD039
+  class ids from `0x0C` up are one higher in 2.63 (one more class), and the
+  mission object layouts are longer. The file plays when the 0xD039 records
+  of all classes except 5, 6 and `0x0A` are also removed. The 2.61 layouts
+  of 0xF074, of the ECS unit creation and of the unit reflection still work.
+  [verified in game, 3 edited files made from one base file, 2026-12]
 
 ### 2.4b Spawns, ECS messages and damage state
 
