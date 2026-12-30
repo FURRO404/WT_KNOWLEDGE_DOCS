@@ -577,6 +577,10 @@ Found while drawing all ground levels and comparing some with the game
   buildings get a colour that the game does not show.
 - The random colour of a tree applies only to alpha-tested leaf materials. Bark
   keeps its own colour.
+- Decals that blend by height: with `height_above` 0 the shader divides by
+  `1 - alpha_threshold / 255`, not by the threshold, and applies the gamma to
+  the result. The wrong divisor gives decal edges that are too sharp.
+  [read from the compiled shader]
 - The red channel of a decal `_r` texture is smoothness. On far mips it must
   fall, or wet decals shine white from above.
 - The `_a` texture of a plant is its cut-out.
@@ -1165,6 +1169,11 @@ Checked against the datamine mission files, templates and ground replays,
   `destructionImpulse`, `stopsBullets`, `destroyedModelName`, `material`,
   `dmPreset`. It also has `DamageParts` armor per material and `default_tree`.
   [verified keys; the meaning is an inference]
+- The trains, trams and railway wagons that stand on a level are not in its
+  RIGz block. The scene file `gamedata/scenes/<level>_objects.blk` places them
+  as `unit_loader` entities. 19 levels have such a file with models. Some
+  missions add more of them as units with the class `railway` or `panzerzug`.
+  [verified]
 
 ### 7.5 Fine terrain around the ground battle area
 
