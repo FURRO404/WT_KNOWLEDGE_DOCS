@@ -65,7 +65,7 @@ authority. The struct uses `#pragma pack(push, 1)`, so there is no padding.
 | 524 | `char[128]` | `environment` | Environment name. |
 | 652 | `char[32]` | `weather` | Weather name. `offsetof(weather) == 0x28C` is asserted. |
 | 684 | `uint32` | `footer_blk_offset` | Byte offset of the results/footer BLK. It is 0 when the file has no results block. |
-| 688 | `uint64` | `difficulty_part_1` | Difficulty settings, part 1. |
+| 688 | `uint64` | `difficulty_part_1` | Difficulty settings, part 1. See the bit table below. |
 | 696 | `uint64` | `difficulty_part_2` | Difficulty settings, part 2. |
 | 704 | `char[20]` | `unk0` | Unknown. |
 | 724 | `uint32` | `SessionType` | Session type. |
@@ -79,7 +79,7 @@ authority. The struct uses `#pragma pack(push, 1)`, so there is no padding.
 | 775 | `int32` | `maxRespawns` | Respawn limit of the mission. `-1` is no limit. Values seen: 1, -1, 4, 0, 3. |
 | 779 | `bool` | `isWorldWar` | World War mode flag. |
 | 780 | `char[128]` | `location_name` | Localized location name. |
-| 908 | `uint32` | `start_time` | Match start time, Unix seconds. |
+| 908 | `uint32` | `start_time` | Start time of this file, Unix seconds. In a server replay each part has its own value (parts 0, 2 and 4 are about 0, 92 and 182 s). Part 0 has the match start. [verified, 2026-12, 13 battles] |
 | 912 | `uint32` | `time_limit` | Match time limit, seconds. |
 | 916 | `uint32` | `score_limit` | Match score limit. |
 | 920 | `uint32` | `killLimit` | Match kill limit. |
@@ -97,12 +97,43 @@ authority. The struct uses `#pragma pack(push, 1)`, so there is no padding.
 | 964 | `uint32` | `gameMode` | Game mode. |
 | 968 | `char[128]` | `chapterName` | Chapter name. |
 | 1096 | `char[128]` | `battle_kill_streak` | Battle kill-streak string. |
-| 1224 | `uint16` | `snapshotPeriodSec` | Snapshot period in seconds. |
-| 1226 | `uint64` | `gameVersion` | Game version. |
+| 1224 | `uint16` | `snapshotPeriodSec` | Snapshot period in seconds. 0 in server replays. |
+| 1226 | `uint64` | `gameVersion` | Game version a.b.c.d, 16 bits each, a in the top bits (`0x0002003D00000021` = 2.61.0.33). |
 
 `wrpl-inspector`'s Go `WRPLHeader` struct maps the same layout with different
 field names (for example `Raw_Level`, `Raw_LevelSettings`, `ResultsBlkOffset`,
 `SettingsBLKSize`, `StartTime`).
+
+**Difficulty bits (offset 688, 16 bytes).** Bit n is bit n mod 8 of byte
+n / 8. Fields are listed from bit 0. The width is 1 bit when no number is
+given. [layout from another parser. Verified in 561 server replays, 2026-12:
+bits 117 to 127 are always 0, and the fields `setDifficulty` to
+`torqueAndGyro` and `noRespawns` have the values that the mode needs. The
+other fields are probable]
+
+| Byte | Fields |
+|---|---|
+| 0 | `setDifficulty` 2, `baseDifficulty` 2, `baseDifficultyPreset` 2, `engineControl` 2 |
+| 1 | `realGunnery` 2, `realDamageModels`, `stallsAndSpins`, `redOuts`, `mortalPilots`, `manualTrimming`, `torqueAndGyro` |
+| 2 | `limitedBombsMissiles`, `sensor` 2, `seeker` 2, `radarAssist`, `radar` 2 |
+| 3 | `rwr` 2, `noArcadeBoost` 2, `limitViews` 2, `airplaneLimitViews` 2 |
+| 4 | `droneLimitViews` 2, `tankLimitViews` 2, `shipLimitViews` 2, `humanLimitViews` 2 |
+| 5 | `hudAimPrediction`, `hudMarkers` 3, `hudMarkerArrows`, `hudAircraftMarkersMaxDist` 2, `hudIndicators` |
+| 6 | `hudShowTankDistance`, `hudTankRangefinder` 2, `hudMapAircraftMarkers` 2, `hudMapGroundMarkers` 2, `hudMapProjectileMarkers` |
+| 7 | `hudMarkersBlink`, `hudShowAttentionMarkForAircraft`, `hudRadar`, `hudDamageModel` 2, `hudDamageIndicator`, `hudLargeAwardMessages`, `hudWarnings` |
+| 8 | `flutter`, `respDifficulty` 2, `noRespawns`, `aircraftHelpers`, `collectiveDetection`, `serverSideCollectiveDetectionUseWhiteList`, `forceAircraftVisibleOnMap` |
+| 9 | `detectTanksFromCamPos`, `allowControlHelpers` 2, `forceInstructor`, `distDetection` 2, `playerTurretDeviation` 2 |
+| 10 | `hudOutline`, `ctaCaptureMul` 2, `damageModel` 2, `hudSpawnShotMarkers`, `hudShowEnemyDamageLog`, `bombAssaultFuseTimeOverride` |
+| 11 | `noviceDM`, `crewHealingOnlyOnCaptureZone`, `showBombSight`, `showRadarGunSight`, `visibleNotTraceableIndicators`, `checkTreesForIndicators`, `drawShipBulletFallIndicator`, `showShipBulletTimer` |
+| 12 | `ignoreReplenishment`, `aircraftFriendlyFireForBanOnly`, `enableLeaveKills`, `enableCrashKills`, `airToAirMissileDetection`, `missileEvasionMessage`, `rocketSpotting`, `nightVisionInTPS` |
+| 13 | `hudDetectAlly`, `keepDeadTankOnMap`, `keepDeadShipOnMap`, `hudSendSquare`, `shipSupportPlanes`, `lightDM`, `checkActivityByPlayerDamage`, `shipGunsRearm` |
+| 14 | `opticalAgmArcadeControl`, `independentRestock`, `submarineNoise`, `showCompartmentHpIndicator`, `allowWebUi` |
+
+- `setDifficulty` and `baseDifficulty` are 0 in arcade and 1 in realistic
+  battles. No simulator battle was in the sample.
+- `engineControl` is 0 in arcade, 1 in random realistic and 2 in squadron
+  battles. `noRespawns` is 1 only in squadron battles. It is 0 also in the
+  air missions with `_norespawn` in the name.
 
 **The game's own names for the header fields.** The client gives the header
 to its scripts as a table with these keys, in header order: `version` (4),
@@ -229,6 +260,11 @@ size prefix, then a body.
 `writePacketSize` in `WrplReplayParser` is the inverse and writes the smallest
 form that fits. A prefix of size 0 is padding, not a packet.
 
+**Chat packet (type 3).** A string (varint length and bytes) with the sender,
+a string with the text, a `uint8` code (0, 1 or 2 seen), two bits, and one
+more string (for example `0, 0, 0, 0`). [layout verified, 2026-12, 323 of 323
+packets; the meaning of the code, the bits and the last string is not known]
+
 **The game reader is stricter.** The client (Linux 2.61) refuses a prefix
 whose next flag bit is also set: a one-byte prefix with `0x40` set, a
 two-byte prefix with `0x20` set, a three-byte prefix with `0x10` set. It
@@ -330,6 +366,11 @@ decompiled client reader]
 
   The nose from these angles is a median 1.9 deg from the flight path (p90
   9.3 deg). The roll sign was checked against the lift direction.
+- Packed `uint32` velocity [verified, 2026-12, 158,000 samples of 13
+  battles: median 0.5 to 0.8 m/s from the change of position]: 0 is no
+  velocity. Else y = bits 0-8 / 511, x = bits 9-17 / 511,
+  z = sqrt(1 - x^2 - y^2), speed = bits 18-28 x 500 / 2047 m/s. Bits 31, 30
+  and 29 negate x, y and z.
 - Target-designation record, first part: `uint8`, `uint8`, a bit (when set,
   3 `float`), a bit `packed`, 3 `float`, then 3 `int16` when `packed` is set,
   else 3 `float`. The 3 `float` that are always present are the target
@@ -497,8 +538,11 @@ those battles never sent the afterburner value. [verified, 2026-10]
     (r = −0.75).
   - Bits 16–19: airbrake, 0 to 15. At 15 the median excess power was −1.4 g
     at about 250 m/s.
-  - Bits 20–23: probably the wheel brake, 0 to 15. It was above 0 only below
-    about 20 m/s, and mostly 15 at a standstill.
+  - Bits 20–23: probably the cockpit door or canopy, 0 to 15 (another parser
+    names it so from the client). It opened at a median of 1.5 m/s after a
+    landing and closed at a median of 13 m/s in the take-off run, at up to
+    34 m/s. A wheel brake would be released before the run. An older
+    version of this page called it the wheel brake. [probable, 2026-12]
   - Bits 40–43: throttle lever, 0 to 15 for 0 to 100%. In flight at
     200–350 m/s and below 2 g, the median excess power was −0.35 g at 0 and
     +0.12 g at 15. On the Spitfire and the Bf 109 it follows the cockpit
@@ -678,6 +722,18 @@ of a guided missile holds a `float` and one bit. [verified, 2026-10]
   behind that bit (a compressed `uint32`, minus 1, divided by 48) is the time
   since launch in seconds. It was a median 0.02 s from the replay's time
   since launch in 46,841 blocks.
+
+**Lock slots in the block at the end of the aircraft sync.** The block
+starts with nine slots. Each has a present bit and, when it is set, a
+`uint32` weapon number and a `uint8` class, then the lock state. Slot 0 is
+for air-to-ground missiles, slot 1 for air-to-air missiles, slot 2 for guided
+bombs. Class 0 is optical, 2 laser, 3 radar, 5 satellite guidance. The first
+used slot had these classes: slot 0 optical, laser and radar, slot 1 only
+radar and optical, slot 2 laser, optical and satellite (103,758 blocks).
+Slots 3 to 8 are for other weapons and were not seen here as the first used
+slot. The length of the
+block thus depends on which slots are used. [verified for the first used
+slot, 2026-12, 13 battles, game 2.61]
 
 **Seeker blocks of a missile still on the aircraft.** The flight-model sync
 of an aircraft ends with a flag bit and an optional seeker block, probably
@@ -869,7 +925,11 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
 - The weapon-state list (after the aim point, when its flag bit is set) has
   one record per weapon of the record's weapon count: a bit, and if it is
   set a `uint8`, two `float`s, a `uint8` count and that many `uint16` values
-  (rounds left per ammunition type in the decompiled reader). So a record is
+  (rounds left per ammunition type in the decompiled reader). The `uint8` has
+  the loaded ammunition type in the low nibble and the next one in the high
+  nibble. The first `float` is the server time at which loading started, the
+  second the time at which the weapon is ready. The start also moves when no
+  round is used, so it is not always the last shot. So a record is
   1 bit, or 81 + 16 × count bits, not byte aligned. Ships have many weapons,
   so these records make up much of a naval sync. [verified, 2026-12: a reader
   that skips whole records by these sizes gave the same output as the
@@ -900,6 +960,12 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   client still turns the turret toward the old byte angles. [verified in the
   decompiled reader and the data, game 2.61, 2026-11; the in-game effect was
   seen once]
+- The `int8` pair is the current turret direction and the `int16` pair is the
+  commanded one. While a turret turns, the byte yaw is a median 5.8° behind.
+  In all 8 shots where the two differed by more than 3 to 4°, the bullet left
+  along the byte yaw (0.4 to 2.6° off, against 1.8 to 16.9° for the `int16`
+  yaw). With the turret at rest the `int16` pair is the finer value (0.05°
+  from the bullet). [verified, 2026-12, 73 ground battles]
 - Each weapon record uses the weapon's own traverse speeds, and the client
   sets the angles at once (a jump) when the turn would take too long.
   Secondary mounts that sit on the turret (an ATGM launcher, a commander
@@ -1359,7 +1425,24 @@ same bytes. [verified, 2026-11]
   list, an entity id list.
 - `EventShipAddBreachNetMsg`: part ids, `uint32`, `uint16`, position,
   normal, `float`, `uint16`, `uint32`. `EventDoAmmoExplodeNetMsg`: 2 `bool`,
-  position, 11 more 32-bit values. `EventOnUnitLaunchShellNetMsg`: 20 bytes.
+  position, 11 more 32-bit values.
+- `EventOnUnitLaunchShellNetMsg`: 20 bytes. Offset 0 flags, 1 kind (0 bomb,
+  1 rocket, 2 torpedo, `0xFF` other), 2 ammunition byte, 3 shell type (2
+  bomb, 3 rocket or missile, 4 torpedo, 5 payload, 6 jettisoned), 4 bomb
+  kind, 5 tube, 6-7 padding, 8 weapon key (`uint32`), 12 reload scale
+  (`float`, 1.0 to 1.3), 16 launch time (`float`, battle seconds, 0 to 0.4 s
+  before the packet). [verified for offsets 3, 8, 12 and 16, 4,992 messages,
+  2026-12; the others from another parser]
+- The weapon key is `trigger << 16 | index of the weapon in that trigger`.
+  Triggers: 0 machine gun, 1 cannon, 2 additional gun, 3 rockets, 4 bombs, 5
+  mines, 6 torpedoes, 7 air-to-ground missile, 8 air-to-air missile, 9 guided
+  bombs, 10 fuel tanks, 11 boosters, 12 undercarriage, 13 airdrops, 14
+  countermeasures, 15 towed decoys, 16 special gun, 17 smoke, 18 targeting
+  pod, 19 + N `gunnerN`. So the ids 19, 20, 21 of 0xF01B are `gunner0`,
+  `gunner1`, `gunner2`: guns and missiles of tanks and ship torpedoes use the
+  gunner triggers. [verified for 3, 4, 8, 9, 10, 14 and 19 and up: their
+  shell types agree in 4,992 launches, 2026-12; the others from another
+  parser]
 - `RiDestrDataUpdateMsg`, `RiDataSnapshotMsg`, `RiexSyncUpdateMsg`,
   `GlobalPropsRegistryInitial` and `GlobalPropsRegistryDiff` are one
   `danet::BitStream` each. `EventProjectilePhysStateNetMsg` and its partial
@@ -1668,6 +1751,14 @@ plus `NetMsg`. Engine classes keep the name of the engine source.
   (one per battle, at the start), `0x4a040d29` `SandWormSnapshotMsg` and
   `0xfbd8b78c` `BuravSnapshotMsg` (event modes, not seen). [probable,
   2026-10]
+- More names, equal to the hash of the event name plus `NetMsg`: `0x0a428688`
+  `EventTeamKill`, `0x000cad30` `EventOnShellToggleGuidance`, `0x4d9c3e6c`
+  `EventRepairAssistantChanged`, `0x5c4d2cf3` `EventFinishAssist`,
+  `0x24b3e5bf` `EventFuelLeakEffectStart`, `0x95b50dde`
+  `EventShipRemoveBreach`, `0x772b7f0d` `EventBrakeTrack`, `0x2c334e83`
+  `EventRocketSurvivedEngineVisualFxStart`, `0x9ef29d90`
+  `EventOnGmFireTypeChangedChanged`, `0xf39b3b0f`
+  `EventOnBombingZoneStateChanged`. [verified by hash, 2026-12]
 - `0x5ef9d823` has no name. It comes at the same millisecond as each
   `EventShellVisualExplosionNetMsg` (3,616 of 3,616), with the same packed
   position.
@@ -1917,6 +2008,20 @@ zstd block (varint packed size, varint raw size). In these replays they come
 about every 90 s and hold large objects, mostly class 14 (`ObjectsGroup`,
 the map objects). [verified for the frame, 2026-10]
 
+The payload is a `uint8` flag (0 in 44,818 of 44,818), a `uint16` count (bit
+15 = zstd) and the records. A record is a `uint8` class id and its fields. The
+class id is the position in the list of class names in ASCII order. In 2.61:
+0 `Airfield`, 1 `BombingZone`, 2 `CaptureZone`, 3 `DMSquad`, 4 `ExitZone`, 5
+`FlightModelWrap`, 6 `IGroundModel`, 7 `InfantryTroop`, 8 `InteractiveObject`,
+9 `InteractiveObjectProxy`, 10 `MissionArea`, 11 `MissionDrawing`, 12
+`MissionObjective`, 13 `MissionZone`, 14 `ObjectsGroup`, 15
+`OrderPlayerProgress`, 16 `PickupZone`, 17 `RaceMode`, 18 `RearmZone`, 19
+`RespawnBase`, 20 `Squadron`, 21 `UnitWinch`, 22 `Waypoint`, 23 `Wing`. In 2.63
+`MissionModels` is new at 12, so the ids from 12 up are one higher.
+[verified, 2026-12, by the object names in the records of 0, 3, 8, 12, 14 and
+19, the empty records of 5 and 6, and the shift of 14 and 19 in 2.63; the
+other names are from another parser]
+
 #### ECS components (2.61 and 2.63, 2026-12) (type 6, 0x22-0x26)
 
 All 20 name hashes that had no name are now named (FNV-1a 32 of the name; names from client strings and datamine templates) [verified by hash]:
@@ -1980,21 +2085,32 @@ Tank level 3: 134 irProjectorEnabled bool, 135 dummyVarForTerraform, 136 sightDi
 
 Ship level 3: 132 shouldDieAndFlip, 133 isPeriscopeEnabled, 134 periscopeCanBeEnabled (bool), 135 timeToKraken f32, 136 curTriggerGroup int, 137 isGrounded bool, 138 isSeparatedEnginesControl, 139 isVeryFewCrew (bool), 140 speedBoosterTime f32, 141 speedBoosterCount u8, 142 speedBoosterActivated bool, 143 speedBoosterStartTime f32, 144 metapartsRepairProgress f32, 145 oxygenAmount f32, 146 isElectronicWarfareActive, 147 isAbovePeriscopeDepth (bool), **148 dummyVarForPatches** (not decoded), 149 arePriSecTriggersCombined, 150 isCapturedByAsm (bool), 151 selectedEnemyBuoyancy int, 152 dummyVarForCrewLayoutInit u16, 153 isCoverDestroyed bool, 154 dummyVarForCapturers (eid list), 155 dcExplosionDepth f32, 156 lastCiwsActivateTime f32.
 
-Other kinds: 3: 2 isVisible, 4 dummyVarForChangeTm. 4: 2 curEnabledTime, 3 curZoneIntegrity, 4 dummyVarForChangeArea, 5 hudNumber. 5 (zone, by zone class): 2 armyNo, 3 flags, 67 mpTimeX100 / curZoneIntegrity / showOnTacticalMap, 68 conqTeam / reloadExplosives, 69 iconIdx, 70 dummyVarForCapturers, 71 dummyVarForCapturePart, 72 dummyVarForNumOfActiveCapturers. 6: 2 army, 3 missionObjective, 4 active, 5 visibilityTeamMask, 6 dummyVarForModules. 8: 2 status, 3 extendedEnding, 4 timeLeft, 5 targetPlayerId, 6 starterPlayerId, 7 targetPos, 8 timeToSwitchTarget, 9 customTimerValue. 11 object 0x5801: 2 timeToStayInRespawn, 3 countDownTimer, 4 state, 5 defaultTeam. 11 object 0x5804 (GeneralState): 2 lastSuperArtilleryTime, 3 battleAreaChangeTime, 4 battleAreaChangeToId, 5 useCustomSuperArtillery, 6 timeLeft u16, 7 dummyForBombingEvent, 8 customState (BLK), 9 forcedMapCellsAir, 10 forcedMapCellsGround, 11 dummyForUnlimitedControlEvent, 12 waterWindStrengthClamp, 13 weatherEffectsDummyVar, 14 dummyForExitZonesSettings, 15 dummyForMapTimers, 16 totalDomTeam, 17 totalDomTime, 18 totalDomMult. 0x5808: 2 teamAvgEloRatings (3 floats). 12: 2 dummyVarForEvents. 13: 2 dummyVarForEmitters. 15 team: 2 score, 3 tickets, 4 orderCooldownTotal, 5 orderCooldownLeft, 6 spawnScore f32, 7 roundScore f32. 16/17: 3 dummyVarForDamagedStateReflection, **4 dummyVarForDecorMask** (u8, varint n, n-bit mask: the decoration mask, pairs with 0xF14C; reads exactly on all records). 18: 2 reflectionHandlerVariable. 20: 2 score f32, 3 ordersUsed u8 (2.61 only). 21: 2 visible, 3 forTeam. 22: 2 areaFlags, 3 mapVisibilityDist. 25: 2 dummyVarForAmmoPartsMask.
+Other kinds: 3: 2 isVisible, 4 dummyVarForChangeTm. 4: 2 curEnabledTime, 3 curZoneIntegrity, 4 dummyVarForChangeArea, 5 hudNumber. 5 (zone, by zone class): 2 armyNo, 3 flags, 67 mpTimeX100 / curZoneIntegrity / showOnTacticalMap, 68 conqTeam / reloadExplosives, 69 iconIdx, 70 dummyVarForCapturers, 71 dummyVarForCapturePart, 72 dummyVarForNumOfActiveCapturers. 6: 2 army, 3 missionObjective, 4 active, 5 visibilityTeamMask, 6 dummyVarForModules. 8: 2 status, 3 extendedEnding, 4 timeLeft, 5 targetPlayerId, 6 starterPlayerId, 7 targetPos, 8 timeToSwitchTarget, 9 customTimerValue. 11 object 0x5801: 2 timeToStayInRespawn, 3 countDownTimer, 4 state, 5 defaultTeam. 11 object 0x5804 (GeneralState): 2 lastSuperArtilleryTime, 3 battleAreaChangeTime, 4 battleAreaChangeToId, 5 useCustomSuperArtillery, 6 timeLeft u16, 7 dummyForBombingEvent, 8 customState (BLK), 9 forcedMapCellsAir, 10 forcedMapCellsGround, 11 dummyForUnlimitedControlEvent, 12 waterWindStrengthClamp, 13 weatherEffectsDummyVar, 14 dummyForExitZonesSettings, 15 dummyForMapTimers, 16 totalDomTeam, 17 totalDomTime, 18 totalDomMult. 0x5808: 2 teamAvgEloRatings (3 floats). 12: 2 dummyVarForEmitters. 13: 2 dummyVarForEvents. 15 team: 2 score, 3 tickets, 4 orderCooldownTotal, 5 orderCooldownLeft, 6 spawnScore f32, 7 roundScore f32. 16/17: 3 dummyVarForDamagedStateReflection, **4 dummyVarForDecorMask** (u8, varint n, n-bit mask: the decoration mask, pairs with 0xF14C; reads exactly on all records). 18: 2 reflectionHandlerVariable. 20: 2 score f32, 3 ordersUsed u8 (2.61 only). 21: 2 visible, 3 forTeam. 22: 2 areaFlags, 3 mapVisibilityDist. 25: 2 dummyVarForAmmoPartsMask.
 
 Player (kind 14): 2 uid, 3 invitedNickName, 4 nickLocKey, 5 clanTag, 6 title, 7 publicFlags, 8 decals (BLK), 9 team, 10 countryId, 11 memberId, 12 customState (BLK), 13 score u16, 14 dummyForSupportPlanes, 15 dummyForCrewUnitsList, 16 disabledByMatchingSlots, 17 brokenSlots, 18 wasReadySlots, 19 spareAircraftInSlots, 20 ownedSlots, 21 classinessMark, 22 timeToRespawn, 23 timeToRespawnInCoop, 24 forcedRespawn, 25 timeToKick, 26 guiState, 27 spectatedModel eid, 28 dummyForCountUsedSlots, 29 dummyForSpawnCosts, 30 dummyForSpawnDelayTimes, 31 dummyForKillStreaksProgress, 32 stateRefl u16, 33 squadScore, 34 ownedUnitRef, 35 controlledUnitRef, 36 supportUnitRef, 37 wreckedPartShipUnitRef, 38 dummyForRoundScore, 39 dummyForPlayerStat, 40 dummyForFootballStat, 41 realNick, 42 squadronId, 43 forceLockTarget u16, 44 cachedIsAutoSquad, 45 nickFrame, 46 missionSupportUnitRef, 47 missionSupportUnitEnabled, 48 rageTokens u16, 50 numFreeSpareUsed, **51 new in 2.63, no name** (32 bits, 0 in the samples; 40,180 records).
 
-##### Kind 12 `dummyVarForEvents` (partly decoded here) [layout verified on 4,864 records of 3 battles; meaning unknown]
+##### Kind 12 `dummyVarForEmitters` [layout verified on 61,450 records of 16 battles, 2.61 and 2.63; meaning of the values unknown]
+- Correction: older versions of this page had the names of 12:2 and 13:2 the wrong way round. 12:2 is the emitter variable of aircraft, 13:2 the event variable of ground units and ships.
 - One kind 12 object per aircraft (extended uid = the aircraft entity); tanks have none in these battles.
 - Wire: `u8` n, n x `u32` (little-endian: bits 0-6 a small value, bits 7 and up a slot index), then 128 bits. Size is always 136 + 32 n bits.
 - The full state has n = 163 with slots 0 to 162 in order (177 of 177 full states, same n on every aircraft type, props and jets). An update lists only the changed slots.
 - Value: 0 (31,050), 1 (2,536), 2 to 9 (470). Slots that change most: 0, 1 (toggle 0/1 several times a second on player aircraft; not on AI aircraft in sim), 5-9, 40-44, 73, 89-95, 105, 106, 147.
-- The 128-bit tail is 0 in 70% of records; else it holds small per-byte values (for example `00000000 4000 4400 ...`, `01000000 ...`).
+- The slots are in ascending order and below 163. The 128-bit tail is 4 `uint32` masks. In the third only bits 0-19 are used, in the fourth only bit 0 (61,450 of 61,450).
+- The tail is 0 in 70% of records; else it holds small per-byte values (for example `00000000 4000 4400 ...`, `01000000 ...`).
+
+##### Kind 13 `dummyVarForEvents` [layout verified on 102,127 records of 16 battles, 2.61 and 2.63, 2026-12]
+- Effects on ground units and ships, probably fires and smoke. 32 slots in order. Each slot is one present bit and, when it is set: a bit `extinguishing`, `int32` preset id, `uint16`, 3 `float`, a 24-bit packed direction, `uint8` n, n bits. n was 0 or 56.
+- So an empty record has 32 bits and each used slot adds 177 + n bits. Every record read to its last bit.
+- The preset id was 0 to 52. The `uint16` was often 65535. The 3 `float` are small numbers, probably a point on the unit in metres (the first up to 124 on ships).
+
+##### Player score and statistics [verified, 2026-12, against the results BLK]
+- 14:38 `dummyForRoundScore`: `int32` score, `uint8` count, that many `int32`. The count is 45 in 2.61 and 49 in 2.63. The sum of the words is the score (19,202 of 19,202). So the words are the parts of the score. Which part is which is not known.
+- 14:39 `dummyForPlayerStat`, 432 bits, `int16` unless noted: 0 kills (aircraft), 1 teamKills, 2 deaths, 3 groundKills, 4 humanKills, 5 navalKills, 6 aiKills, 7 aiGroundKills, 8 aiNavalKills, 9 unknown, 10 assists, 11 captureZone, 12 damageZone (`int32`), 13 destroyZone (`int32`), 14 spawnScore (`uint16`), 15 and 16 unknown, 17 scoutKills, 18 awardDamage (`int32`), 19 unknown, 20 airSevereDamage, 21 shipSevereDamage, 22 missileEvades, 23 shell interceptions.
+- The last values in the stream are equal to the results BLK for all 240 players of 9 battles. Non-zero values were seen for 0, 1, 2, 3, 6, 7, 10, 11, 12 and 22. The names of the others are probable.
 
 ##### Still raw
 - 0:93 (2.63, no name): u8 n + 64 n bits.
 - 1:148 ship `dummyVarForPatches`: u8/varint n + 129 n bits (plus 8 to 32 extra bits in some); fields unknown.
-- 13:2 `dummyVarForEmitters`: 32 bits when empty, else 32 + 177 n bits (+56 in some); the coder is virtual per emitter class.
 - 1:137 tank `dummyVarForWeaponCooldown`: reads in 2.61, but raw in part of the records (sizes 32 + 96 n still fit u32 n, n x 96 bits).
 - 6:6 `dummyVarForModules`: 2.61 form is bit, bit, [5 x u32] (2 or 162 bits); 2.63 has one more bit (3 or 163 bits). The 2.61 reader fails on all 2.63 records (3,532 + 27,634).
 - 11:7 `dummyForBombingEvent`: always 40 zero bits. 11:8 `customState`: varint length + BLK + 7 bits fits most; 954 of 2,560 fail in 2.63 ground.
@@ -2021,11 +2137,14 @@ removed. In a jet 4v4 battle, all five series started at the moment when the
 track speed fell to 0 to 25 m/s. [verified, 2026-10]
 
 - The payload is a count (varint), then that count of 24-byte records.
-- Record: `uint32` contact point index (2 to 70), `uint32` flags (mostly
-  `0x80000000` or 0), `double` depth (−0.01 to −1.0 m, settles near −0.01 to
-  −0.05 m on a parked aircraft), `double` that is the same in all records of
-  the packet. The last value loosely follows the vertical speed. The same
-  record can occur two times in one packet. [probable, 2026-10]
+- Record: `uint32` contact point index (2 to 70), 4 bytes of padding, `double` depth (−0.01 to −1.0 m, settles near −0.01 to
+  −0.05 m on a parked aircraft), `uint8` water flag, 7 bytes of padding. The
+  padding holds old memory, not values. (An older version of this page read
+  it as flags and a second `double`.) The same record can occur two times in
+  one packet. [probable, 2026-10]
+- The water flag is 1 for contact with water: the altitude of the aircraft was
+  then a median of −2.3 m, against more than 17 m in 90% of the packets with
+  0. [verified, 2026-12, 2,671 packets of 39 air battles]
 
 **0xD041, turret target (no name).** Object kind 0, 20 bytes, every 0.5 s for
 each turret of each aircraft. [verified, 2026-10]
@@ -2076,8 +2195,8 @@ the turret's own axes. About every 0.5 s while the gun fires. [verified,
 - 0xF052 is probably the AI gunner: in 1,739 of 1,740 messages a turret of
   that aircraft had an air target in 0xD041 at most 0.6 s away. 0xF070 is
   probably the player's own aim: this was so in only 30 of 8,184.
-- The angle scale is about 65 units per degree, probably value / 32767 × 500
-  degrees. Rear turrets measure from the rear. Some turrets have turned axes.
+- The angle is value / 64 degrees. The largest value was 11,520 = 180 × 64
+  (5,461 messages of 39 air battles). [verified, 2026-12] Rear turrets measure from the rear. Some turrets have turned axes.
   [probable, 1 battle, 2026-12]
 
 **0xF075 and 0xF077, service on the airfield (no names).** Object kind 0.
@@ -2093,8 +2212,9 @@ services]
 action name. Field 2: varint size and a binary BLK (first byte 1). Field 3:
 varint bit count and a list of `uint16`. Actions seen: `unitAttackTarget`
 (nearly all), `unitWakeUp`, `unitPutToSleep`, `unitSetIndication`,
-`unitSetProperties`. Only `unitAttackTarget` had a filled `uint16` list; its
-meaning is not checked. [layout verified, 2026-12, 8,207 of 8,207 messages]
+`unitSetProperties`. Only `unitAttackTarget` had a filled `uint16` list. The values are
+unit ids: all 31,966 were ids of units in the battle, with 0 in the top 5
+bits. [verified, 2026-12, 8,207 messages for the layout]
 
 **0xF0C3 `MessageStartGame`.** 17 to 66 copies per battle. `double` at +3:
 battle time in seconds (median 0.020 s or less from the packet time). `uint8`
@@ -2367,7 +2487,7 @@ fields" below). 0xF0BD has `uint8` barrel, `uint8` slot and
   world direction to 0.01).
 - 0xF0E9 body (after the 6-byte key): a zigzag LEB128 integer (the global
   damage part id of the first part hit, see below), the local hit
-  point as 3 × `int16` (value × 50 / 32767 m; see the correction below), the local shell direction (3
+  point as 3 × `int16` (value × 50 / 32767 m on tanks; see the correction below), the local shell direction (3
   packed bytes), then the local surface normal (3 packed bytes). Up to here the
   body is byte-aligned. Local axes: x forward, y up, z = forward × up. Hits on
   a hull side came with the normal (0, 0, ±1).
@@ -2376,8 +2496,18 @@ fields" below). 0xF0BD has `uint8` barrel, `uint8` slot and
   hit point at P + 16, world shell direction at P + 28, local shell direction
   at P + 52 (equal to the 0xF0E9 direction), speed (m/s) at P + 64, flight
   distance (m) at P + 68, all `float`. Seen: 1,414 m/s for a 75 mm APFSDS at
-  465 m, 256 m/s for a Kornet after 0.72 s. The 12 bytes at P + 40 are not
-  known. (Reading the points as 16-byte padded gives shifted values.)
+  465 m, 256 m/s for a Kornet after 0.72 s. The 12 bytes at P + 40 are
+  the local hit point, see below. (Reading the points as 16-byte padded gives shifted values.)
+- The scale of the 0xF0E9 hit point depends on the unit type: 300 m for
+  aircraft, 50 m for tanks and 350 m for ships. On ships the local point in
+  0xF15F is a median 365 times the 0xF0E9 value (10,227 hits, the lowest
+  factor 162), so 50 is wrong there. [verified, 2026-12] Another parser gives 60 m for
+  balloons, 150 m for fortifications and 20 m for light vehicles and other
+  units. [not checked]
+- The 12 bytes at P + 40 of 0xF15F are the local hit point (3 `float`,
+  metres, same axes as 0xF0E9). Together with P + 16 it is the last simulated
+  point before the hit, so it is not exactly on the surface. [verified on
+  ships, 2026-12; the last sentence is from another parser]
 - **Correction: scale and z sign of the 0xF0E9 hit point.** The `int16`
   values are value × 50 / 32767 m (2.5 times the × 20 read before), in the
   vehicle's model frame with no offset, and the z axis is the mirror of the
@@ -2460,7 +2590,8 @@ The two angles are constant per shell (props record). Only (0°, 40°), (40°,
 - 0xF144 field 4 flags: 0x20 always set, 0x01 a counted shell hit (most main
   gun hits, penetrating or not), 0x02 parts damaged, 0x04 critical hit, 0x10
   explosive. Fields 1–3 = world shell direction.
-- 0xF117: field 1 the key, field 2 a damage class, field 3 a little-endian
+- 0xF117: field 1 the key, field 2 a damage class (its low nibble was always
+  1 to 8, probably a number of hits; so also in field 2 of 0xF13C), field 3 a little-endian
   `float` amount. Class 17 comes on non-penetrations and ricochets (median
   amount 0.19 and 0.83); classes 81 and 209 (bit 0x40 set) come on
   penetrations.

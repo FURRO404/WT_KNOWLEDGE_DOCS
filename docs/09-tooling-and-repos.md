@@ -18,6 +18,9 @@ row says what the repository does, its language, and where to read more.
 |---|---|---|---|
 | [WrplReplayParser](https://github.com/LivingTheDagor/WrplReplayParser) | C++ | `.wrpl` parser with Python bindings | [03](03-replays.md) |
 | [wrpl-inspector](https://github.com/maxsupermanhd/wrpl-inspector) | Go | `.wrpl` library and GUI | [03](03-replays.md) |
+| [wrpl](https://github.com/bruno-kunert/wrpl) | Rust | `.wrpl` parser with a full written format description (2.61 and 2.63) | [03](03-replays.md) |
+| [wrpl-reconstruct](https://github.com/bruno-kunert/wrpl-reconstruct) | Rust | Battle history (vehicles, shots, damage) from the parser above | [03](03-replays.md) |
+| [wrpl-acmi](https://github.com/3794432/wrpl-acmi) | Go | `.wrpl` to Tacview ACMI export | [03](03-replays.md) |
 | [wt-heatmaps](https://github.com/maxsupermanhd/wt-heatmaps) | Go | Kill heatmaps and the `coordencode` codec | [07](07-terrain-maps-and-missions.md#4-coordinate-systems) |
 | [WtMiniMapPictures](https://github.com/LivingTheDagor/WtMiniMapPictures) | images | Minimap image set | [07](07-terrain-maps-and-missions.md) |
 
