@@ -241,6 +241,16 @@ names that recur on jets (checked on about 15 jets, 2026-11-25):
 - Canopy: the glass faces use a material with `glass` in its name. They are
   in `fuse`, `cockpit` or a `blister<n>` group, depending on the model.
 - Gear: `gear_*` and `wheel_*` groups are stored in the retracted pose.
+  The movement is in the `<model>_anim` animation, between its labels `start`
+  (up) and `finish` (down): legs, doors and wheels all have tracks. The same
+  animation also moves flaps, slats, canopy and nozzles, so take only the gear
+  nodes. The flight model has `GearActuatorSpeed` in 1/s (F-35A 0.2, P-51D-5
+  0.1). Its inverse, 5 s and 10 s, fits as the travel time; this is not timed in
+  the game. [read from data, 2026-12]
+- A weapon hangs at its emitter node with the node's turn, not only its place.
+  Aircraft without `WeaponSlots` have whole-plane preset files, and each one
+  lists in `HideNodes` the nodes that the other presets use.
+  [read from data, 2026-12]
 - Not airframe: pylons and stores (`pylon_*`, launcher and bomb names),
   `seat_*`, `optic*`, `chute*`, `hatch*`, `blind*`, `radiator*`, `antenna`,
   `prop*`, and `*_sweep_lim` (wing-sweep limit helpers).
