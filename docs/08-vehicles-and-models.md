@@ -366,7 +366,10 @@ slot names the default. The `--only air` option wires aircraft and helis.
 Downloadable skins are not in any pack. Two caches hold them:
 `cache/contentUGC/` (marketplace, for example Maus X-1) and `cache/content/`
 (official downloadable camos, for example jet unlockables). Both hold
-content-addressed DDSx blobs with no name manifest. The vehicle of a
+content-addressed DDSx blobs, and the cache folder has no name manifest. Both
+lists can be read elsewhere, and the textures can be downloaded without the game:
+see [05 section 3.13](05-char-server-api.md#313-marketplace-and-inventory-reads).
+The vehicle of a
 Marketplace skin is in `aces.vromfs.bin` `config/skins_market.blk`; see
 [05 section 3.12](05-char-server-api.md#312-cosmetics-names-and-sources). The cached-skin recovery
 step correlates each blob against each aircraft default diffuse by edge-map
@@ -608,6 +611,17 @@ list ([03 §2.4b](03-replays.md#24b-spawns-ecs-messages-and-damage-state)) plus
 part; bit 0 is "broken". A destroyed (black) barrel did not set bit 0, so
 that state is stored somewhere else, not yet found. [partly verified,
 2026-11]
+
+**A live enemy with no position.** In a ground battle the client does not
+always hold the position of a live enemy ground vehicle. The entity stays, with
+the same index and generation, but the translation of its `transform` is exactly
+(0, 0, 0). In one 45 s watch, five entities of the enemy team did this 1 to 4 s
+after they appeared at a spawn point. Two of them then got a real position again,
+about 650 m from the spawn point, 1.1 s and 9.0 s later. No vehicle of the
+player's own team did this. The rule that decides when the position returns
+(distance, line of sight or other) was not found, and it is not known whether
+the server withholds the position or the client clears it. [verified live,
+2.63.0.47, 2026-12-28, one battle]
 
 ### 3.8 Ground field repair time
 

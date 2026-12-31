@@ -836,7 +836,8 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   weapon count, a delta-compressed vehicle state, an optional aim point and
   an optional weapon-state list.
 - The state uses Dagor net delta compression with 32 history slots and a
-  13-bit packet number. A full state comes as plain bytes. A partial state is
+  13-bit packet number, stored as the low 8 bits and then the high 5 bits
+  [verified, 2026-12]. A full state comes as plain bytes. A partial state is
   the XOR of a base state and an "rle0ki" stream.
 - The rle0ki stream is a list of 4-bit codes, low nibble first, and ends
   with a parity byte (222 = both nibbles of the last byte are used, 111 =
@@ -929,8 +930,9 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   2026-11]
 - Hull pitch and roll: the pitch `int16` is ×90/32767°, nose up positive (a
   fit against the ground slope gave 2.02 for the ×180/32767 scale). The roll
-  `int16` is −(roll toward the hull's left) ×32767/180. [probable, fit on one
-  tank's track against a terrain model, 2026-11]
+  `int16` is ×180/32767°, positive when the right side of the hull is higher
+  than the left. [verified, game 2.61, fit of 75 vehicle lives of one battle
+  against the ground slope: factor 1.06 for roll and 1.01 for pitch, 2026-12]
 - The weapon-state list holds, for each weapon, the battle time of the last
   shot, a raw `ready` value in seconds, the rounds left for each ammo type,
   and a byte. A present ammunition record can have `ready == 0` after a

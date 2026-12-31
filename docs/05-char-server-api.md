@@ -854,12 +854,53 @@ These services are not the `char` server, but they take the same JWT.
     {"itemdefids": "<id>,<id>", "language": "english"}
 
 The ids are a comma string. A JSON array gives
-`!ERROR:INVENTORY_INVALID_PARAMETERS`. The answer is `response.itemdef_json`,
-about 2.7 MB with 2470 definitions, and it seems to hold the whole client
-catalog whatever ids are sent. Fields used:
+`!ERROR:INVENTORY_INVALID_PARAMETERS`. The answer is `response.itemdef_json`.
+Earlier it was about 2.7 MB with 2470 definitions, whatever ids were sent. On
+2026-12-30 a request with one id gave 2 definitions (the item and one related
+exchange item), so send every id that you need. 100 ids per request work.
+[verified] Fields used:
 
     itemdefid  name  marketable  market_hash_name  tags  icon_url
     meta = resourceType:t="skin"; resource:t="<uuid or resource id>"
+
+**Textures of a workshop skin.** The UGC service gives the texture list for a
+UUID. The `char` server itself answers `BAD_ACTION` for this action. [verified,
+2026-12]
+
+    POST https://ugcinfo-proxy-01.gaijin.net/char      (also -02)
+    action: cln_get_ugc_items_info
+    token: <JWT>
+    appid: 1067
+
+    {"guids": ["<uuid>", ...]}
+
+100 UUIDs per request work. The answer is an object keyed by UUID with `type`
+(`skin`), `author`, `author_name`, `icon_url`, `link` (the WT Live post), `tags`,
+`name_english`, `description_english` and `meta`. `meta` is base64 of a text BLK:
+
+    modelName:t="f_35a"
+    "f_35a_c*"{ lod0:t="<hash>"; lod1:t="<hash>"; lod2:t="<hash>"; texProps:t="..." }
+
+One block per replaced texture of the model; `lod0` is the largest. The textures
+are public, with no token: cut the hash after 2 and after 4 characters.
+
+    https://wt-ugc.cdn.gaijin.net/<h[0:2]>/<h[2:4]>/<h[4:]>.ddsx
+
+The path is the same as below `cache/contentUGC/`. The files are DDSx, DXT1 or
+DXT5, mostly LZMA (see [02 section 3.2](02-file-formats.md)). No CORS header is
+sent. 2124 of the 2186 item ids of `skins_market.blk` with a resource gave a
+texture list; the others seen are decals. [verified, 2026-12]
+
+**Official downloadable skins** need no token at all. `regional.vromfs.bin`
+`dldata/downloadable_skins.blk` (a type 2 BLK, 1961 entries) holds
+`<unit>#<skin>` with the same texture blocks. The files are at
+`https://dldata-aws.warthunder.com/production/<h[0:2]>/<h[2:]>.ddsx`, the same
+path as below `cache/content/`. [verified, 2026-12]
+
+**"View in game"** on a Market page sends the item definition id to the running
+client (web RPC `market_view_item`). The client takes the `resource` of that
+item and previews it: for a UUID it first loads the list above. [read from the
+client scripts]
 
 `GetInventory` (the own inventory) and `GetItemPrices` are on the same host.
 Their arguments are not described. [unverified]
