@@ -26,8 +26,9 @@ A `.wrpl` file starts with two `uint32` values:
   are `E5 AC 00 10` (little-endian). Every parser checks these four bytes. Do
   not confuse it with the next field.
 - `magic` at offset 4. This is the format version, and it changes each major
-  game version. The newest value seen is `0x00018C2D` (2026-11, see below). The
-  game 2.59 value was `0x00018C1C`. The value before it was `0x00018C0B`.
+  game version. The newest value is
+  `0x00018C37` (game 2.63, current at 2026-12). Game 2.61 has `0x00018C2D`, game
+  2.59 has `0x00018C1C`, and the value before it was `0x00018C0B`.
   `WrplReplayParser` calls it `CURR_MAGIC`. Dev-server values seen:
   `0x00018C0A` and `0x00018C28`.
 
@@ -39,14 +40,20 @@ Server replay parts downloaded in 2026-10 (game 2.59) have `magic`
 came with it. [verified, 2026-10]
 
 Version history: `0x00018C0B` (zlib stream), `0x00018C1C` (game 2.59, zstd
-stream), `0x00018C28` (dev server, 2026-10), `0x00018C2D` (2026-11, upstream
-parser update). In `0x00018C2D` a ground vehicle sync has one extra bit after
-the drive bytes, and the ECS has a new component `active_protection_system`.
-A parser built for `0x00018C1C` cannot read `0x00018C2D` replays. [observed,
-2026-11, from the upstream parser change; not re-checked on new replays]
-Server replay parts from 2026-12 have `magic` `0x00018C37`. Their ECS entity
-creations (`0x24`/`0x25`) read with the same layout as `0x00018C2D`.
-[verified, 2026-12, 3 server battles]
+stream), `0x00018C28` (dev server, 2026-10), `0x00018C2D` (game 2.61),
+`0x00018C37` (game 2.63). The layout changes between them:
+
+- 2.59 to 2.61: a ground vehicle sync has one extra bit after the drive bytes
+  (see 2.4a), the store projectile types in an ECS creation have a tail of 16
+  bytes, not 15, and the ECS has a new component `active_protection_system`.
+- 2.61 to 2.63: new optional fields in the aircraft record and in the
+  target-designation record (see 2.4), a new field in `EventSpawnBulletNetMsg`,
+  one more bit in the reflection variable 6:6, two new reflection variables,
+  and one new 0xD039 class (see 2.4b). The ECS creations (`0x24`/`0x25`) have
+  the same layout in both versions.
+
+A parser built for one version cannot read the syncs of the next one.
+[verified, 2026-12, on replays of all three versions]
 
 ### 1.2 The fixed header (1234 bytes)
 
@@ -58,7 +65,7 @@ authority. The struct uses `#pragma pack(push, 1)`, so there is no padding.
 | Offset | Type | Field | Meaning |
 |---|---|---|---|
 | 0 | `uint32` | `header` | File identifier `0x1000ACE5`. |
-| 4 | `uint32` | `magic` | Format version (`0x00018C2D` newest; `0x00018C1C` game 2.59; `0x00018C0B` before it). |
+| 4 | `uint32` | `magic` | Format version (`0x00018C37` game 2.63; `0x00018C2D` game 2.61; `0x00018C1C` game 2.59; `0x00018C0B` before it). |
 | 8 | `char[128]` | `level_path` | Level asset path, for example `levels/avg_guadalcanal.bin`. NUL-terminated. |
 | 136 | `char[260]` | `mission_file` | Mission `.blk` path. |
 | 396 | `char[128]` | `mission_name` | Mission or game-mode name. |
@@ -129,10 +136,10 @@ other fields are probable]
 | 13 | `hudDetectAlly`, `keepDeadTankOnMap`, `keepDeadShipOnMap`, `hudSendSquare`, `shipSupportPlanes`, `lightDM`, `checkActivityByPlayerDamage`, `shipGunsRearm` |
 | 14 | `opticalAgmArcadeControl`, `independentRestock`, `submarineNoise`, `showCompartmentHpIndicator`, `allowWebUi` |
 
-- `setDifficulty` and `baseDifficulty` are 0 in arcade and 1 in realistic
-  battles. No simulator battle was in the sample.
-- `engineControl` is 0 in arcade, 1 in random realistic and 2 in squadron
-  battles. `noRespawns` is 1 only in squadron battles. It is 0 also in the
+- `setDifficulty` and `baseDifficulty` are 0 in arcade, 1 in realistic and 2 in
+  simulator battles. [verified, 2026-12, 11 air simulator battles of 2.63]
+- `engineControl` is 0 in arcade, 1 in random realistic and 2 in squadron and
+  simulator battles. `noRespawns` is 1 only in squadron battles. It is 0 also in the
   air missions with `_norespawn` in the name.
 
 **The game's own names for the header fields.** The client gives the header
@@ -191,7 +198,7 @@ The header defines the position of every later section:
 ```
 [0, 1234)                                   ReplayHeader (fixed)
 [1234, 1234 + settings_blk_size)            settings BLK  (optional)
-[zlib_offs, footer_blk_offset or EOF)       zlib packet stream
+[zlib_offs, footer_blk_offset or EOF)       packet stream (zstd from 2.59 on, zlib before)
 [footer_blk_offset, EOF)                     results/footer BLK (optional)
 ```
 
@@ -224,8 +231,10 @@ Two sections are Dagor `BLK` (DataBlock) blobs. See
 
 ### 2.1 Compression
 
-The section between the settings BLK and the footer is a raw **zlib deflate**
-stream. Each parser inflates it with a standard library:
+The section between the settings BLK and the footer is one compressed stream.
+It is **zstd** from version `0x00018C1C` (game 2.59) on, also in 2.61 and 2.63.
+In older versions it is **zlib deflate**. Read the first bytes to tell them
+apart. For a zlib stream the parsers use a standard library:
 
 - `WrplReplayParser` uses `libdeflate` (`libdeflate_zlib_decompress`). It can
   decompress the whole stream at once (`FullDecompressReplayReader`) or stream
@@ -233,7 +242,7 @@ stream. Each parser inflates it with a standard library:
 - `wrpl-inspector` uses `compress/zlib` (`zlib.NewReader`) as a streaming
   reader.
 
-In version `0x00018C1C` the stream is **zstd**, not zlib: it starts with the
+A zstd stream starts with the
 zstd magic `28 B5 2F FD`. The span and offsets are the same (from
 `1234 + settingsSize` to `resultsOffset`, or to the end of the file). After a
 zstd decompress, the packet stream parses with the old framing. One full
@@ -261,9 +270,11 @@ size prefix, then a body.
 form that fits. A prefix of size 0 is padding, not a packet.
 
 **Chat packet (type 3).** A string (varint length and bytes) with the sender,
-a string with the text, a `uint8` code (0, 1 or 2 seen), two bits, and one
-more string (for example `0, 0, 0, 0`). [layout verified, 2026-12, 323 of 323
-packets; the meaning of the code, the bits and the last string is not known]
+a string with the text, a `uint8` channel (0 team, 1 all, 2 squad; 3 is direct
+and was not seen), two bits (a local flag and a quick-message flag), and the
+complaints string (for example `0, 0, 0, 0`). See
+[11-misc-game-info.md](11-misc-game-info.md). [layout verified, 2026-12, 323 of
+323 packets; the names are from the chat code]
 
 **The game reader is stricter.** The client (Linux 2.61) refuses a prefix
 whose next flag bit is also set: a one-byte prefix with `0x40` set, a
@@ -302,8 +313,8 @@ agree:
 | 4 | `MPI` | MPI network message. Carries unit movement and battle messages. |
 | 5 | `NextSegment` | The body is a `uint16`: the number of the part that continues the stream. It is the last packet of each part except the last part. |
 | 6 | `ECS` | Network ECS message (entity/component state). |
-| 7 | `Snapshot` | Snapshot. |
-| 8 | `ReplayHeaderInfo` | ECS message hashes for synchronization. Seen in older or server replays. |
+| 7 | `Snapshot` | A full ECS state, every 60 s in a client replay. Server replays have none. See 2.7. |
+| 8 | `ReplayHeaderInfo` | ECS message hashes for synchronization. One in each part of a server replay, one in a client replay. |
 
 The client recorder writes only the types 0 to 8. No other type occurs in its
 code. [verified, Linux client 2.59, static analysis]
@@ -2763,7 +2774,7 @@ The game splits a server-recorded match into several `.wrpl` part files.
 - The game interleaves short state parts (even numbers) with packet-stream parts
   (odd numbers). The odd parts form the continuity sequence 1, 3, 5, and so on.
   A parser checks that the odd parts increase by two with no gap.
-- Each part has its own zlib stream and its own running timestamp. A parser
+- Each part has its own compressed stream and its own running timestamp. A parser
   inflates and parses each part on its own, then concatenates the packet lists.
   It must not byte-concatenate the raw streams first, because the inherited-time
   state must not leak across a part boundary.
@@ -3091,8 +3102,9 @@ replays and segmented server replays (`ServerReplayReader`). It offers a full
 decompress reader and a streaming compressed reader. It loads `VROMFs`
 containers for templates and translation. It exposes the whole API through
 `pybind11` bindings for prototypes and test oracles. It also ships the standalone
-`ClogDecryptor`. Its `CURR_MAGIC` is `0x00018C1C`. When the version is
-different, it logs the two versions and rejects the replay. `char.vromfs.bin`
+`ClogDecryptor`. Its `CURR_MAGIC` is `0x00018C0B` on the `main` branch and
+`0x00018C37` (game 2.63) on `develop`. [checked 2027-01-01] When the version is
+different, it rejects the replay. `char.vromfs.bin`
 loading is done. A VROMFs repacker is still a TODO item.
 
 ### 3.2 `wrpl-inspector` (Go, with a dear-imgui GUI)
@@ -3143,5 +3155,5 @@ is AGPL-3.0.
 ## Repository status
 
 - **`WrplReplayParser`** — C++ with Python bindings. The most complete parser.
-  Supported version `18c0b`. Working.
+  Supported version `18c0b` on `main`, `18c37` on `develop`. Working.
 - **`wrpl-inspector`** — Go library plus a GUI. Working.

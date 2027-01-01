@@ -211,8 +211,8 @@ term that no chapter covers has no link.
 - **ULEB128**: an unsigned variable-length integer. FAT BLK uses it for counts
   and offsets. See [02 §2.2](02-file-formats.md#22-fat-layout-leading-byte-0x01).
 - **zstd / zlib / LZ4 / LZMA**: general compression codecs. zstd packs VROMFS
-  bodies, BLKs and the replay stream of version `0x00018C1C`. zlib packs older
-  replay streams. LZ4 packs some ECS snapshots. See
+  bodies, BLKs and the replay stream from version `0x00018C1C` (game 2.59) on.
+  zlib packs older replay streams. LZ4 packs some ECS snapshots. See
   [02](02-file-formats.md), [03 §2.1](03-replays.md#21-compression).
 - **Oodle (Kraken, Leviathan)**: a compression codec. Level terrain, props and
   some textures use it. See
@@ -295,7 +295,8 @@ term that no chapter covers has no link.
   `wt-game-replays.warthunder.com/<hex session id>/NNNN.wrpl`. It keeps parts
   for about two weeks. See [10 §7a](10-sre-tss-info.md#7a-warthundercom-replay-page).
 - **format version (`CURR_MAGIC`)**: the `uint32` at offset 4 of a `.wrpl`. It
-  changes with each major game version. `0x00018C1C` is game 2.59. See
+  changes with each major game version. `0x00018C37` is game 2.63,
+  `0x00018C2D` is 2.61 and `0x00018C1C` is 2.59. See
   [03 §1.1](03-replays.md#11-file-identity-and-versions).
 - **settings BLK / results BLK**: the two BLK parts of a replay. The settings
   BLK holds the mission settings. The results (footer) BLK holds the players,

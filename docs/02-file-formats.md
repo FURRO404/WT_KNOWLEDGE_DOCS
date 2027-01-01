@@ -851,8 +851,8 @@ To read a log live, while the game writes it (2.63 builds, native Linux client):
 
 ### 3.7 Replays (`*.wrpl`)
 
-A replay is a WRPL container. It holds a settings BLK, a zlib-packed replay
-stream, and a result BLK. The parser is
+A replay is a WRPL container. It holds a settings BLK, a packed replay
+stream (zstd from game 2.59 on, zlib before), and a result BLK. The parser is
 `wt-tools/src/wt_tools/formats/wrpl_parser.py`. The file magic is
 `E5 AC 00 10`, then a 2-byte version. The parser seeks to a version-dependent
 offset (0x440, 0x444, or 0x450) to reach the first inner `\0BBF` block. For the
