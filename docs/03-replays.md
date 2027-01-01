@@ -1777,10 +1777,20 @@ plus `NetMsg`. Engine classes keep the name of the engine source.
   `EventAimMemPointNetLinkedSlots` (both plus `NetMsg`; the event names are in
   the client). `0x517239f7` and `0xc15ae071` are also new and have no name.
   None of the four was seen in 31 battles of 2.63. [verified by hash, 2026-12]
-- `0x0655c599` has no name. It occurs only in client replays, to entity 1:1:
-  a varint length and that many bytes that look random (24 to 78,000 bytes).
-  Probably encrypted anti-cheat data. [verified layout, probable meaning, 2.59,
-  2026-12]
+- `0x0655c599` is `VACServerToClientMsg` and `0x38b3dd81` is the reply class
+  `VACClientToServerMsg`: Valve Anti-Cheat data. The first was seen only in client
+  replays, to entity 1:1. Both classes are in the type 8 list of server replays
+  too. [verified by FNV-1 hash; the client registers both in its VAC source
+  file, static analysis of 2.61]
+  - Body: a varint length, then that many bytes. 24 bytes come about once per
+    60 s, 32 bytes around the large blocks. The large blocks have the same sizes
+    in the same order in each battle: 27,272 (twice), 49,192, 69,672, then a
+    minute later 27,272 (twice), 77,864, 208,936. So the bytes are not about
+    the battle. [verified, 4 client replays of 2.59, 209 messages]
+  - The bytes are encrypted: 8.000 bits of entropy per byte, no 8-byte block
+    occurs twice in 2.3 MB, and blocks of the same size in two battles
+    agree only by chance. A reader can skip the class. In the
+    Linux client the handler passes them to an empty function.
 - Probable names, from a hash search only: `0x2a247962`
   `RiDestrDataUpdateMsg` (to the global entity, all through ground battles,
   a bit stream with lists of object ids), `0x773e4201` `RiDataSnapshotMsg`
@@ -2008,7 +2018,8 @@ battles: every message reads to its last bit and writes back byte-exact,
   leaf count: the extra entries are probably external stores, with the bit
   cleared on release. 0xF0CB marks 2 and 3 also occur (3 only with hp 65535).
   [verified layout and index; probable extras, 2026-12]
-- 0xF0CB (`DvmDamageDataForReferee`; 0xF13B uses the same reader): `u8` ver,
+- 0xF0CB (`DvmDamageDataForReferee`; 0xF13B uses the same reader, 135 of 135
+  messages of client replays read to the last bit): `u8` ver,
   1 bit x, [x = 1: `i16` n2, `u16` unit id (0xFFFF none), n2 × (bit 0 | bit 1
   + `u16`); x was 0 in all messages], `i16` n, n × (bit 0 = default | bit 1, 4
   bits level, 2 bits mark). The client sets part hp = 0xFFFF for a default
@@ -2380,6 +2391,130 @@ ECS message classes:
 - A second check for a guessed message name: the event type hash is FNV-1a of
   the event name without `NetMsg`.
 
+#### Ids solved in 2027-01
+
+Checked on battles of 2.61 and 2.63 (ground, air, naval, air sim) and 4 client
+replays of 2.59. "Exact" means that each message reads to its last bit. Most
+layouts were first read in public parsers and then tested here. "No fields"
+means an empty payload.
+
+| Id | Object kind | Fields and meaning | Certainty |
+|---|---|---|---|
+| 0xD045 | 0x5803, client replays | `int32` player slot of the author (equal to the header's `playerNo` in 4 of 4), `int32` 0 or 1, not known | first verified |
+| 0xD0AD `UnitDelayedStatusChange` | 0, 1 | Bit: 1 = the unit is "delayed", not active in the battle. The first value of a unit is always 0 (5,477 of 5,477) and the values then alternate. 0 comes with the spawn message 0xF030 in the same millisecond. 1 comes some time after the death, or at once after 0xF030 on some ground units | layout and order verified, meaning probable |
+| 0xF016 `GmGroundExplosionSmokeEffect`, 0xF017 `...FireEffect` | 1 | `int32` (0 and 2 seen), probably a part index. Always with 0xF015 and 0xF018 in the same millisecond (118 of 118) | layout verified |
+| 0xF018 `GmDoInactive` | 1 | No fields. A ground unit is destroyed, mostly with 0xF133 | verified |
+| 0xF01A `GmDoSingleShotReliable` | 1 | `int32` trigger, `int32` weapon in the trigger, −1 = all (2,454 of 2,471). Ships | verified |
+| 0xF0A0 `GmDoSingleShotUnreliable` | 1 | `int32` trigger (19 or 20, the ids of 0xF01B). A request to fire, not a shot: in one sample there were 14,705 of these and only 4,396 had a 0xF0B1 `UnitSingleShot` within 0.1 s | layout verified |
+| 0xF04D `UnitDoExplosion` | 0 | Bit, `int32`, 3 x vec3. Bit 1 always has index −1; with bit 0 the index is 0 to 10 (probably a fuel tank) or −1. The first vector has length 1 or less, the second is the world position, the third is 0, a short vector or a world position | layout and position verified |
+| 0xF050 `UnitBailoutResponse` | 0, 1 | No fields. The crew bails out. About half come with 0xF04B | layout verified |
+| 0xF082 | 1 | `int32` count, 2 `float` delay, vec3 offset, 2 `float` radius: a series of effects on a unit | layout verified on 2 messages, meaning not checked |
+| 0xF08F `UnitAttachEffectRelative` | 1 | vec3, quaternion, `int32`, `float` | layout verified on 1 message |
+| 0xF092, 0xF094 | 4 | No fields. Another parser: respawn base destroyed, respawn base restored | meaning not checked |
+| 0xF09D, 0xF0C1 | 0x5807 | Always a pair (35 of 35), air sim. 0xF09D: `uint64` user id, `int32` index, `int32` count. 0xF0C1: user id, vehicle, ammunition belt (`GAU_8A_ground_targets`) | layout verified |
+| 0xF0B8 `PlayAreaEffects` | 0x5800 | Bit count, then 160-bit records: vec3, `int32` effect, `float` scale | not seen here, from another parser |
+| 0xF0C9 | 0x5804 | `uint8`, 0 in all 4. Probably the answer to an order request, 0 = accepted | probable |
+| 0xF0D2 `OrderResult` | 0x5802 | `int32` player slot, order item name (string), `float` score, 2 x `int32` (probably Silver Lions and research points) | layout verified |
+| 0xF0D8 `HudMarkMapSquare` | 0x5802 | World position, `float` 20.0 in all 253 (probably the lifetime in seconds), `uint8` 1 or 2 (probably the team) | layout verified |
+| 0xF0FF | 1 (ships) | `uint32`, 2 in all 247. Another parser: steam effect state | layout verified |
+| 0xF10C `RecreateTorpedoes` | 0x5800 | See below | verified |
+| 0xF120 `UnitFriendlyFire` | 0, 1 | No fields. Friendly fire warning | layout verified |
+| 0xF126 `GmDoWeaponLockOnUnreliable` | 1 | Bit (lock requested), `int32` trigger. The bit was 0 in all 323 checked | layout verified |
+| 0xF129 `UnitResponseSwitchOnSupport` | 1 | Bit active, `int32` support slot, `int32` catapult (−1 on tanks), bit, `float` 10.0 | layout verified |
+| 0xF13D `GmCutAllWreckedParts` | 1 | `uint32`, probably a random seed | layout verified on 2 messages |
+| 0xF159 | 1 | `uint16` object id of another unit, `uint32`, `uint32` 1. Probably a crew hit notice | layout verified |
+| 0xF15E | 1 (ships) | 2 x `uint32`: a key and a small number (0 to 100). 72% come with 0xF13A. Probably crew losses | layout verified |
+| 0xF172 | 1 (ships) | `uint16` object id of the selected target, `0xFFFF` = none | layout verified, 25,150 messages |
+| 0xF176 | 1 (ships) | `uint32` 0. Another parser: torpedo hit | meaning not checked |
+
+**0xF0AB `DvmCutDecor`.** Object kind 17. Visual parts that come off a ground unit
+or ship at a hit. [verified layout, 3,052 messages of 2.61 and 2.63, all exact]
+
+- A varint bit count, then records up to that count, with no count field and no
+  alignment: varint node, 24-bit packed direction (as in 0xF144), a bit, then
+  for bit 0 a varint with a half float (5 exponent bits, bias 15, 11 mantissa
+  bits). Bit 1 (a `uint8`) did not occur.
+- A node occurs at most once in a message (1,473 of 1,473). Another parser: it is
+  a node of the vehicle's collision model, not a damage part id. [not checked]
+- The direction is in the vehicle's own axes, like 0xF0E9: on messages with a
+  shell hit, 44% of the directions lie within 26° of the local shell direction
+  and 5% within 26° of the world one. The others probably point away from an
+  explosion.
+- The float is 4 to 15, or 0 (15 of 9,863). Probably the start speed of the part
+  in m/s.
+
+**0xF099 `PlayLandcrashExplosions`.** Object 0x5800. The list of aircraft
+explosions so far, mostly sent at the start of a replay part so that a viewer
+who jumps there sees the burning places. [verified, 346 messages, all exact]
+
+- A varint bit count, then records of 225 bits with no alignment: `int32` uid of
+  the aircraft or −1, world position (vec3), `int32` effect, `int32` effect for
+  the other case, a bit, `float` battle time of the explosion.
+- Each record repeats one 0xF04D: same uid (191 of 191) and the same time and
+  place (647 of 651). So do not count the records as new events.
+- Effects: 79 and 80 with bit 1 in nearly all, 41 and 41 with bit 0 in a few.
+  Another parser: a player in a tank gets the second effect. [not checked]
+
+**0xF10C `RecreateTorpedoes`.** The torpedoes in the water, sent at the start of a
+part. A varint bit count, then records: `uint32` extended uid of the torpedo
+entity, `uint32` 1 or 2 (not known), name (varint length and bytes), `float`
+maximum range in metres, `float` distance run, world position (vec3), `float`
+heading = −atan2(dz, dx). Between two messages the distance run grows by the
+distance moved (within 1% on 27 pairs). [verified]
+
+**0xD137 `UnitDataSnapshot`.** Object 0x5802, only in client replays, right after
+0xD136 and 0xF13B, every 60 s. Varint packed size, varint raw size, a zstd
+frame. [verified, 135 of 135 messages of 2.59 exact]
+
+- Raw: `uint16` unit count, then per unit, with no alignment: varint uid
+  (ascending), a bit (probably 1 = not delayed), `uint32` size in bits, and in
+  that size a `uint16` type and the data.
+- Type 0 (aircraft): `uint8`, one bit per weapon group, probably "firing".
+  Types 3 and 8 (ground units): `uint8` n, then n × {`uint32` weapon key, bit,
+  `float` seconds}. Only n = 0 was seen here; the record is from another parser.
+- Then a varint slot count, and for each slot a present bit, an active bit, a
+  13-bit sequence number and 32 bit streams (the delta history of the ground
+  sync). The count was 0 in all files here, so this part is from another
+  parser.
+
+##### Hit analysis 0xF15F and 0xD0FE
+
+0xF15F field 2, in order with no alignment inside. [verified, 7,380 of 7,380
+messages of 2.61 and 2.63 exact; names from the client's own field names in
+another parser]
+
+`uint16` version (10), `float` time, varint props id, `uint32` projectile uid,
+`uint32` weapon index, `int32` bullet set (−1 = none), `int32` round number, vec3
+`pos`, vec3 `dir`, vec3 local `pos`, vec3 local `dir`, `float` speed, `float`
+distance flown, `float` piercing shift, `uint32` seed, 5 `float` stability, `uint8` n
+and n × 2 `float` turret angles, varint part count and the parts, bit
+`justExplosion`, bit `supportGun`, bit 0, `float` `shotDistance`, `float` start
+penetration, `float` start damage, `uint8` n and n × {`float` range, `float`
+penetration}, bit `isSabot`, bit `isSecond`, one enabled bit per part, 2 `float`
+start velocity (horizontal, vertical), `float` start altitude, `float` distance from
+the last hit.
+
+- A part: bit 0 = untouched; 1, 1 = hp 0; 1, 0 = bit [`uint16` hp before], bit
+  [`uint8` level after, 0 to 15].
+- `justExplosion` is 1 when the hit has no 0xF0E9 (7,332 of 7,380): splash damage
+  only.
+- The penetration table is the curve of the round that hit, with 2 to 21 points.
+  So a replay gives the penetration at any range for each such hit.
+
+0xD0FE `ProjectileHitReplay` is the client's copy of a hit on or by the replay
+author, in client replays. It has the same projectile uid, position, bullet set
+and round number as the 0xF15F of the same unit and millisecond. [verified, 104
+of 104 messages of 2.59 exact] One field, a varint bit count and then:
+
+`uint16` version (10), `float` time, `uint32` projectile uid, bit, 7 strings (varint
+length and bytes: shooter name, victim name, victim vehicle, shooter vehicle,
+weapon file, round name, round type), `int32` bullet set, `int32` round number, bit
+`isBelt`, the 4 vec3 as above, `float` speed, `float` distance flown, `float` piercing
+shift, `uint32` seed, `uint8` role (0 = the author is the shooter, 1 = the victim),
+5 `float`, varint n and n × 2 `float`, varint part count and the parts (the level
+after is a full `uint16` hp here), 3 bits, string (vehicle of the weapon), then as
+in 0xF15F from `shotDistance`, with a varint count in front of the enabled bits.
+
 #### Effects and world
 
 **0xD08E `PlayExplosionVisual`.** Object kind 11. Field 1 `uint32` effect
@@ -2536,7 +2671,8 @@ fields" below). 0xF0BD has `uint8` barrel, `uint8` slot and
   at P + 52 (equal to the 0xF0E9 direction), speed (m/s) at P + 64, flight
   distance (m) at P + 68, all `float`. Seen: 1,414 m/s for a 75 mm APFSDS at
   465 m, 256 m/s for a Kornet after 0.72 s. The 12 bytes at P + 40 are
-  the local hit point, see below. (Reading the points as 16-byte padded gives shifted values.)
+  the local hit point, see below. The full layout is under
+  [Hit analysis](#hit-analysis-0xf15f-and-0xd0fe). (Reading the points as 16-byte padded gives shifted values.)
 - The scale of the 0xF0E9 hit point depends on the unit type: 300 m for
   aircraft, 50 m for tanks and 350 m for ships. On ships the local point in
   0xF15F is a median 365 times the 0xF0E9 value (10,227 hits, the lowest
