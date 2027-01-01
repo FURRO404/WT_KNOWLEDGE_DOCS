@@ -904,7 +904,7 @@ Data for the three blocks below: 20 server replays of game 2.59 (version
 arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
 
 **Ground vehicle sync 0xF074.** [verified, 2026-10]
-- 0xF073 does not occur in 2.59 server replays. 0xF074 occurs in all ground
+- 0xF073 does not occur in server replays of 2.59, 2.61 or 2.63. 0xF074 occurs in all ground
   and naval battles.
 - The payload starts with a varint, the bit size of the sync (2 bytes in
   187,012 packets). Then follow a `uint16` first uid, a `uint16` end uid
@@ -1021,16 +1021,15 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   `int16` is ×180/32767°, positive when the right side of the hull is higher
   than the left. [verified, game 2.61, fit of 75 vehicle lives of one battle
   against the ground slope: factor 1.06 for roll and 1.01 for pitch, 2026-12]
-- The weapon-state list holds, for each weapon, the battle time of the last
-  shot, a raw `ready` value in seconds, the rounds left for each ammo type,
-  and a byte. A present ammunition record can have `ready == 0` after a
+- The first `float` of the weapon-state list is often called the last-shot
+  time. See above: it is the start of the loading. A present ammunition record can have `ready == 0` after a
   positive last-shot time; the meaning and validity of that zero are not
   established, so do not assume it is a usable ready timestamp. The low nibble
-  of the byte is the loaded ammo type (1,288 of 1,289 shots). The high nibble
-  is the selected type.
+  of the ammunition byte was the fired type in 1,288 of 1,289 shots.
 - The aim point has four `float` values: the negative world yaw of the aim in
-  degrees, the aim pitch in degrees, and two equal values, the distance to the
-  point below the aim. Values above 10,000 m have been observed; that is not a
+  degrees, the aim pitch in degrees, and two distances to
+  the point below the aim. The two are equal on tanks (694,943 of 694,943) and
+  almost always different on ships (2,142,953 of 2,143,517). Values above 10,000 m have been observed; that is not a
   maximum. It is present only while a player is
   in the vehicle. The "player in vehicle" bit goes to 0 about 10 s after the
   kill (median, n = 52).
@@ -1046,7 +1045,7 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   kills and hits for the time that the client replay covers. A client replay
   ends early when its author leaves the battle. [verified, 2026-10, 48
   battles]
-- In game 2.61 the drive block (the bit before the two track speeds) holds
+- From game 2.61 on the drive block (the bit before the two track speeds) holds
   one more bit after the four `int8`. The client reads a sensor list only
   when the sensor count is 1 to 4 (the `uint8` after the records too), the
   countermeasure records only when the count is 1 or 2, and the designation
@@ -1077,9 +1076,9 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   `air_denmark`. An `*_N2M` mission (enduring confrontation) can run over
   2 hours. On it the `MPlayer` variable `dummyForSpawnDelayTimes` (id 30)
   is longer in the stream than a `uint16` vector reader takes (field size
-  120 to 2,496 bits; the reader takes 40 to 184 bits). Skip it by its field
-  size. The mismatch did not occur in the 4 shorter naval battles.
-  [verified, 2026-11, 1 battle, 6,126 records]
+  120 to 2,496 bits). It is a list of lists: `uint8` n, then n times {`uint8` k,
+  k `uint16`}. This form reads every record to its exact size. [verified,
+  2026-12]
 - The ship block: [verified, 2026-10, 233,534 ship states]
   - Bytes s3 and s4 are always equal: the throttle (127 stop, 254 full
     ahead, 0 full reverse). Byte s5 is the rudder (127 centre). The four
@@ -1108,12 +1107,14 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
     are the same values in degrees.
 - The reflection data of a ship holds all base variables 5 to 64, with the
   expected sizes and values. The variable ids go to 92 on fortifications, to
-  137 (and 192, 193) on tanks and to 156 on ships. Ids 135, 137 and 138
-  have a different size on ships and tanks, so decode the ids from 67 up by
-  unit type. Variable 72 changes to 1 at the kill (12 of 12). Variable 132
+  140 (and 192, 193) on tanks and to 156 on ships. Tanks and ships share the ids
+  67 to 129, but the ids from 132 up have other meanings on each, so decode
+  those by unit type (see the variable list in 2.4b). Variable 72 changes to 1 at the kill (12 of 12). Variable 132
   changes to 1 20 to 60 s after the kill. [verified, 2026-10]
 
-**Camera message 0xF0CC.** [verified, 2026-10]
+**Camera message 0xF0CC.** [verified, 2026-10] Ground vehicles and aircraft of
+players send it in server replays (in 11 air simulator battles of 2.63 it is
+2.4 million aircraft messages). Client air replays do not have it.
 - It is an id-field message. Field 1 is the camera quaternion (x, y, z, w).
   The view direction is (0, 0, 1) turned by it. In the gunner sight it is
   0.26° from the gun (median, n = 3,892).
@@ -1132,13 +1133,15 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   the next turret angles in the ground sync (0.00°, n = 2,235).
 
 **Store sync 0xF11A.** [verified, 2026-10]
-- It carries only missiles and rockets. It does not carry gun shells. A tank
-  battle with no aircraft has no 0xF11A.
+- It carries missiles, rockets and bombs. It does not carry gun shells. The
+  client message 0xF0DB (`ShellsData`) has the same body (36,451 of 36,451 read
+  to the last byte). [verified, 2026-12]
 - Each record has a time tick in 1/48 s (0–42 ms after the packet time,
   n = 88,007).
 - The velocity is three signed `int16` components, each multiplied by
-  `2000 / 32767`, in m/s. The earlier position-comparison error statistic was
-  calculated with the incorrect `/ 16` scale and needs to be rechecked.
+  `2000 / 32767`, in m/s. It agrees with the change of
+  position: median error 2.6 m/s, 0.8% of the speed (2.57 million steps of 3
+  air simulator battles). [verified, 2026-12]
 - Hit results name a missile as `index << 8 | generation`. In one battle, 15
   of 106 hit results named a 0xF11A entity.
 - Body: a varint bit count, an align, then three lists (rockets, bombs,
@@ -1148,7 +1151,9 @@ arcade tanks and air duels, 294 MB of packet stream. [verified, 2026-10]
   position (22-bit x and z, 20-bit y, each scaled over ±15,000 m). Unless
   "position only": the tick (zigzag), 3 `float` (roll, heading in rad with
   the hull rule forward = (cos h, 0, −sin h), pitch in rad), the velocity
-  (3 `int16`), 3 more `int16`, an optional varint, a `uint8` flag set and
+  (3 `int16`), the angular velocity (3 `int16`, full scale 15 rad/s; the first is
+  minus the roll rate, the other two are the yaw and pitch rates in the axes of
+  the missile [roll verified, others probable, 2026-12]), an optional varint, a `uint8` flag set and
   up to 4 varints (the first is the ticks since launch + 1), then for a
   non-SACLOS record a `float` "lost for" time, a bit, a `uint16` bit count
   and that many seeker bits; a SACLOS record has its own small block. All

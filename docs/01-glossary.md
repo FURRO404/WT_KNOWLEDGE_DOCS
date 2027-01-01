@@ -329,7 +329,8 @@ term that no chapter covers has no link.
 - **ground sync (`0xF074`)**: the MPI state of ground vehicles and ships. It
   uses Dagor net delta compression. See
   [03 §2.4a](03-replays.md#24a-ground-vehicles-cameras-and-missiles).
-- **store sync (`0xF11A`)**: the MPI state of missiles and rockets in flight.
+- **store sync (`0xF11A`)**: the MPI state of missiles, rockets and bombs in
+  flight.
   See [03 §2.4a](03-replays.md#24a-ground-vehicles-cameras-and-missiles).
 - **kill record (`0xF058`)**: the MPI kill message. Field 2 names the vehicle
   of the killer, not of the victim. See
