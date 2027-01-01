@@ -352,7 +352,7 @@ decompiled client reader]
   the list come three `float`.
 - Then a "hidden" bit. When it is set, no state follows. Else two flag bits;
   when both are set, no state follows.
-- The state: a bit, a `uint32`, a bit, a bit that adds 3 bits, a 4-bit count
+- The state: a bit, a `float`, a bit, a bit that adds 3 bits, a 4-bit count
   and that many bits; a zigzag varint weapon count, and for each weapon a
   zigzag varint of rounds left, a zigzag count and that many zigzag values;
   the position (3 `float`), a packed `uint32` attitude, a packed `uint32`
@@ -396,8 +396,12 @@ after `0x00018C2D` and probably not later than `0x00018C33`]
 - Aircraft record: a bit follows the 7 aligned bytes, before the engine count.
   When it is set, a `uint16` follows. Only the F-35 family set it (6,587 of
   564,691 records in 3 air simulator battles). The value is four 4-bit numbers
-  from 0 to 15 (`0x0F00` is the most common), probably how far each weapon bay
-  door is open. [verified layout and aircraft, probable meaning]
+  from 0 to 15, the opening of doors. Bits 0–3 and 4–7 are the two weapon
+  bays: each opens for a launch from its own stations. Bits 8–11 are the gun
+  and countermeasure door (`0x0F00` is the most common value): it was open in
+  12 of 13 gun bursts and at almost all flare and chaff releases. Bits 12–15
+  were always 0. [verified layout and aircraft; meaning from launches and
+  releases, 2027-01]
 - Target-designation record: one more bit at the end. When it is set, a varint
   follows. The ground sync 0xF074 uses the same record, so it changes too. The
   bit was clear in all 9,578 ground records and in all 617,020 aircraft records
@@ -494,18 +498,25 @@ power below 2 g of −0.21 g below full throttle, +0.04 g at full throttle,
 +0.71 g with afterburner and −0.84 g with the airbrake. The P-63 props of
 those battles never sent the afterburner value. [verified, 2026-10]
 
-- The first bit of an aircraft's record is "on the ground". On all 8 jets it
-  was 1 from the parked start until lift-off at 76–136 m/s, then 0.
-- After it come a 32-bit value and one bit. In server replays both are always
-  0. In 566 syncs of four client replays (the author's Mirage IIIC, Mirage F1C
-  and JAS 39E), the 32-bit value was `0x3E555556`, which is the `float`
-  0.2083 (5/24), for periods of 10 to 26 s in flight. The bit was 1 only in
-  these periods. The value is thus probably a `float`. The meaning of both is
-  not known. [verified for the values, 2026-10]
-- Before each aircraft record come two bits. They are 0 in server replays. In
-  client replays they change for all aircraft except the author's own. When
-  both are 1, no record follows. Their meaning is not known.
-  [verified, 2026-10]
+- The first bit of an aircraft's record is the landing gear lever: 1 is gear
+  down. It is not "on the ground", as an older version of this page said. It
+  went to 0 in 388 take-offs, at 23 to 43 m above the start height (medians of
+  the battles), in the climb. It went to 1 in 46 approaches at 87 to 197 m
+  above the landing height, 24 to 36 s before the aircraft was slow. The client writes it to the gear control. It is the
+  lever, not the position of the gear. [verified, 2027-01]
+- After it come a `float` and one bit. The `float` is the fuel that the
+  aircraft dumps, in kg for each tick of 1/48 s. It is 0 without a dump. All
+  values seen were 0.2083 = 10/48, and the datamine has `fuelDumpingRate` 10.0
+  (kg/s). They came from a Mirage IIIC, a Mirage F1C and a JAS 39E in client
+  replays and from an MB-326K in a server replay. The bit tells that the
+  dumped fuel burns: the client then draws the `burningFx` of
+  `fuelDumpingSettings`. [value verified, meaning of the bit read from the
+  client, 2027-01]
+- Before each aircraft record come two bits, `isFarAway` and
+  `isFarAwayForSensors`. They are 0 in server replays. In client replays they
+  change for all aircraft except the author's own. When both are 1, no record
+  follows. When only the first is 1, the aircraft is also in the far list at
+  the end of the sync (see below). [names from the client, 2027-01]
 - Then a flag bit for the gun triggers. It is 1 only while the pilot fires.
   It was 1 in 1,436 of the 131,693 syncs. In four replays with gun round
   counters, 482 of 697 flagged syncs had a counter drop in the same sync and
@@ -529,16 +540,40 @@ those battles never sent the afterburner value. [verified, 2026-10]
     example Litening). Drop tanks, boosters, bombs and missiles are not
     counted. It agreed for 338 of 338 aircraft. A JAS 39C sends 2 (the
     cannon and one dummy turret), and 3 with a Litening pod. The bit for each
-    entry was 1 in only 19 syncs. Its meaning is not known.
-    [verified, 2026-10]
+    entry was 1 in only 19 syncs. The client copies it to the "is firing"
+    state of that gun. [count verified, bit read from the client, 2027-01]
 - After the packed velocity, the record aligns to a byte and holds 7 bytes of
-  control state. Byte 6 was always 0. Bytes 3 and 4 were 0 on fighters. In
-  client replays, byte 3 was 15 on aircraft with bomb bays (B-29, Tu-95, B-52,
-  F-117 and others), probably the bay doors. The high nibble of byte 5 was
-  not 0 on swing-wing aircraft (F-111, F-14, MiG-23BN, Su-17M4), probably the
-  wing sweep. The high nibble of byte 4 was 15 on some aircraft (Typhoon,
-  Hunter, F-16D, MiG-19, Yak-28), meaning not known. [probable, 2026-10] Bit 0
-  is the low bit of the first byte:
+  control state: 14 numbers of 4 bits. Centred channels (elevator, rudder,
+  ailerons) are (value − 8) / 7. All others are value / 15. The low 4 bits of
+  a byte come first in this table. [order read from the client; each channel
+  checked on data, 2027-01]
+
+  | Byte | Low 4 bits | High 4 bits |
+  |---|---|---|
+  | 0 | elevator | flaps |
+  | 1 | rudder | ailerons |
+  | 2 | airbrake | cockpit door |
+  | 3 | bomb bay door | bomb release arm |
+  | 4 | brake chute | arrestor hook |
+  | 5 | throttle lever | wing sweep |
+  | 6 | VTOL nozzles | thrust reverser |
+
+  - Bomb release arm: only on SB2C and A-35B dive bombers. It starts about
+    0.5 s before the bomb counter drops and is back at 0 after about 1 s (9 of
+    10 cases). [verified, 2027-01]
+  - Brake chute: 16 of 16 openings were in the landing roll, at 32 to 82 m/s.
+    The pilots released it at about 15 to 20 m/s (Su-34, Su-30SM, Su-35S,
+    MiG-21 Bison, Typhoon). [verified, 2027-01]
+  - Arrestor hook: lowered in the approach at 82 to 195 m/s, raised after the
+    stop (38 cases: F/A-18, F-16, F-35, F-15EX, F-2A, J-15T, Su-33, Typhoon).
+    [verified, 2027-01]
+  - VTOL nozzles: only on AV-8A, AV-8B, Harrier, Yak-38M and Yak-141. Some
+    pilots keep 15 for the whole flight on the Yak-38M (median 223 m/s), so a
+    full value alone does not prove a hover. [verified aircraft, 2027-01]
+  - Thrust reverser: only on AJ 37 and JA 37 Viggens, near the ground at a
+    median of 2 to 50 m/s. [verified, 2027-01]
+
+  The list below counts bits from the low bit of the first byte:
   - Bits 0–3: pitch stick, 1 to 15, centre 8. It follows the load factor one
     sync later (r = +0.87).
   - Bits 4–7: flaps, 0 to 15. In 126,000 airborne syncs of 31 replays,
@@ -638,32 +673,43 @@ those battles never sent the afterburner value. [verified, 2026-10]
   The fields of the opponent are less reliable: in the J-10A duel they stayed
   constant most of the time, also with the afterburner on, and in the prop
   duels the rudder link was only r = +0.2 to +0.3.
-- The sync does not carry the landing gear. In 50 take-offs from an airfield
-  (eight 2.59 jet battles), no unexplained field changed from 2 s before to
-  20 s after lift-off: not the `uint32` and bit above, the gun block, bytes 3,
-  4 and 6, the high nibble of byte 5, the pad bits before the byte alignment,
-  or the engine fields. In the same 20 s the aircraft received only three
-  MPI message types: 0xF0CC (camera), 0xD041 (three fixed payloads,
-  every 0.5 s) and 0xD047 (`FmwRpm`). It received no ECS entity message and
-  no ECS replication. [verified, 2026-10]
-- The countermeasure states were empty in server replays. In 7 recent client
-  replays (helicopters and jets) the count was not 0 in 5,785 syncs. The two
-  16-bit values behind their flag bit were present in 8,561 syncs, mostly
-  (0, 0). They are signed angles in 1/64 degree, yaw then pitch: in 2.63 all
-  values lay in −153° to +95° and −59° to +85°. Only bombers and attackers with
-  turrets (Tu-2, Pe-8, Lancaster) and jets with a targeting optic (Su-34,
-  F-35A, Su-30SM2) sent them, so they are probably the aim of the gunner view
-  or of the optic. [verified values, probable meaning, 2026-12, 11,892 records]
-- The sync ends after the three `float` values, also in client replays (31,914
-  of 31,952 packets of four 2.59 client replays). The other 38 packets have 13
-  more bytes, not decoded. In exactly these packets one aircraft record has the
-  first of its two flag bits set and the second clear. [verified, 2026-12]
+- The sync carries the gear lever (its first bit, above), but not the position
+  of the gear or the wheel brakes. [verified, 2027-01]
+- The countermeasure states: a count (at most 2), then for each launcher an
+  `int8` launcher index and a state `uint8`, then one `uint8` bit mask with one
+  bit for each launcher. They are for jammers, not for flares: the count is 0
+  on most aircraft. In server replays only the Su-25TM sent them (1 launcher,
+  index 0). Its state was 1 in almost all syncs and 0 in the first ones, so 1
+  is probably "on". The mask was 1 only when the aircraft was lost, so it is
+  probably "broken". Recent client replays had a count above 0 in 5,785 syncs
+  (helicopters and jets). [verified layout, probable meaning, 2027-01]
+- The two optional `int16` after the target designations are signed angles in
+  1/64 degree, yaw then pitch: in 2.63 all values lay in −153° to +95° and −59°
+  to +85°. Only bombers and attackers with turrets (Tu-2, Pe-8, Lancaster) and
+  jets with a targeting optic (Su-34, F-35A, Su-30SM2) sent them. The client
+  writes them to the turret that the current gunner controls. [verified
+  values; meaning read from the client, 2027-01]
 - After the last aircraft record (the end marker is uid `0x3FFF`, also in 2.59),
   the sync ends with three
   `float` values. In a client replay they are the world position of the
   author's own aircraft: equal to its sync position (0.0 m) in 2,195 of 2,199,
   3,120 of 3,132 and 17,397 of 17,412 syncs of three duels. In a server
   replay they are always 0. [verified, 2026-10]
+- A client replay can have a list of far aircraft after these three `float`
+  values. It was in 38 of 31,952 packets of four 2.59 client replays. All 38
+  end exactly with this layout. [verified, 2027-01]
+  - For each entry: `int16` index, `uint16` a, `uint16` b, `int16` c, `int16` d,
+    `uint8` e. The index `0x7FFF` ends the list. When the index is negative,
+    the real index is its bitwise NOT, and a `uint16` unit uid comes at the
+    end of the entry. Pairs of {`uint16` index, `uint16` uid} can follow the
+    end marker. [the uid and the pairs are read from the client, not seen]
+  - It gives only a direction from the author, no range. Heading from +z
+    toward +x = (a / 65535 − 0.25) · 2π, elevation = (b / 65535 − 0.5) · π. Both
+    agreed with the real direction to about 0.1° and 0.02° at 13 to 14.5 km.
+  - c and d, divided by 131072, are the change of the direction in radians.
+    The exact rule is not known. The meaning of e is not known.
+  - The index is not the unit uid. In exactly these packets, one aircraft
+    record has only the first of its two flag bits set.
 
 **Seeker blocks in 2.61 and 2.63.** The two sections below use 2.59 offsets.
 From 2.61 the lengths and offsets differ; use these. Checked on 2.61 test data
