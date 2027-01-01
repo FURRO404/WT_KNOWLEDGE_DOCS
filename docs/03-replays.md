@@ -458,7 +458,22 @@ and a combined-arms battle) gave these results. [verified, 2026-10]
 - The two `int16` values at scale `PI` are the scan-centre azimuth and
   elevation in radians, relative to the vehicle. In search they hold the
   scan-zone offset that the player set. In track they follow the target.
-- The `int16` at scale 1 is a value in [0, 1] with no known meaning.
+- The `int16` at scale 1 is the phase q of the scan, 0 to 1, at the time of the
+  last mode change. The phase at battle time t is the fraction of
+  q + (t − mode time) / `period`, with the `period` of the scan pattern. When a
+  radar set the same pattern again, the new q agreed with this to 4 decimals.
+  A change of pattern can reset the phase. [verified, 2027-01]
+- Bit 15 of the packed `int16` tells that a `uint8` follows the two scan-centre
+  angles: the radar mode name (table below). Then a bit and an optional second
+  `uint8` follow. The second was seen only as 24 (PD HMD), only in track modes
+  (1,520 of 1,520), so it is probably a second mode. Bit 14 is set mostly in
+  TWS search. Its meaning is not known. [2027-01]
+- The `uint8` after the sensor list has one bit for each sensor of the BLK list
+  (the RWR counts too). About 95% of the non-zero values are on dead aircraft,
+  so it is probably "sensor broken". [probable, 2027-01]
+- The 6-bit value after the contact list is the index of the selected target in
+  that list. 32 is none. It named the same unit as the selected radar
+  designation in 98,124 of 106,245 cases. [verified, 2027-01]
 - In the target-designation records of the same sync, a record whose first
   byte is 6 carries the tracked target in its trailing `uint32`
   (`0xFFFF0000 | unit_uid`). It appears less than 1 s after the target first
@@ -482,10 +497,59 @@ and a combined-arms battle) gave these results. [verified, 2026-10]
   centre (median 0.4–0.7° off). In search, they sit inside the scanned zone.
   In TWS, a contact can stay in the list after the target leaves the zone,
   like a TWS track file. [verified, 2026-10]
-- The record does not carry the beam's position inside the scan pattern. No
-  field changes with the pattern's period: the `int16` at scale 1 changed 5
-  times in 6,346 pairs of neighbour samples of one pattern. A sync comes about
-  every 250 ms. [verified, 2026-10]
+- The record does not carry the beam's position directly, but the scan phase
+  and the `period` give the position in the scan cycle (see above).
+  [verified, 2027-01]
+
+**Radar mode index.** The index is the place in the mode name list of the
+game's HUD script. Two 2.63 air simulator battles (202,796 records) agree: GTM and SEA
+modes came only on ground and sea transceivers (5,998 of 5,998), IRST modes
+only on `infraRed` ones (293 of 293), ESM modes on `radarIntercept` ones, and
+a track mode never had a scanning pattern (0 of 9,660). [verified, 2027-01]
+
+| Index | Group | Modes in order |
+|---|---|---|
+| 0–7 | (none) | standby, search, acquisition, ACM, HMD, BST, VSL, track |
+| 8–13 | PD VS | standby, search, acquisition, ACM, BST, VSL |
+| 14–19 | PD HDN VS | standby, search, acquisition, ACM, BST, VSL |
+| 20–28 | PD | standby, search, acquisition, ACM, HMD, BST, VSL, track, RAM |
+| 29–36 | PD HDN | standby, search, acquisition, ACM, HMD, BST, VSL, track |
+| 37–43 | GTM | standby, search, acquisition, ACM, BST, VSL, track |
+| 44–50 | SEA | standby, search, acquisition, ACM, BST, VSL, track |
+| 51–55 | LD | standby, search, acquisition, ACM, track |
+| 56–60 | MTI | standby, search, acquisition, ACM, track |
+| 61–67 | TWS | standby, search, acquisition, ACM, BST, VSL, track |
+| 68–74 | TWS HDN | standby, search, acquisition, ACM, BST, VSL, track |
+| 75–81 | TWS GTM | standby, search, acquisition, ACM, BST, VSL, track |
+| 82–88 | TWS SEA | standby, search, acquisition, ACM, BST, VSL, track |
+| 89–94 | IRST | standby, search, acquisition, ACM, HMD, track |
+| 95–100 | ESM | standby, search, acquisition, ACM, HMD, track |
+| 101–106 | (none) | air search, ground search, auto acquisition, auto ACM, auto HMD, track memory |
+
+**Target-designation record, all fields.** [layout verified, no reading error
+in 2.61 and 2.63; names of the source and the mask from a public parser, the
+data agree, 2027-01]
+
+- `uint8` source: 0 dummy, 1 crosshair, 2 camera, 3 helmet, 4 INS, 5 sensor,
+  6 radar, 7 radar (SS), 8 ESM, 9 shell camera, 255 invalid. Source 3 is
+  always a direction near the nose (median 1.4°). Source 1 stops at 30 km.
+  Source 9 has its sight origin 5 to 28 km from the aircraft, at the missile.
+- `uint8` mask of the weapons that can use it: bit 0 air-to-ground missiles,
+  bit 1 air-to-air missiles, bit 2 guided bombs.
+- A bit and an optional sight origin (3 `float`).
+- A bit "has distance". When it is 1: position (3 `float`) and relative
+  velocity (3 `int16`, scale 4000 / 32767 m/s). When it is 0: unit direction
+  (3 `float`) and its rate (3 `float`).
+- `float` battle time of the measurement (median age about 0.1 s).
+- Bits: has a Doppler speed, laser illumination; a bit and an optional `uint8`
+  laser angle (/ 255); radar illumination; "has a track number"; "is
+  selected".
+- When it has one: `uint8` track number. It stays with the same target id in
+  143,142 of 144,730 neighbour pairs. The seeker blocks use the same number.
+- A bit and an optional `uint32` target id: `0xFFFF0000 | unit_uid`, or an ECS
+  entity id.
+- 2.63: a bit and an optional varint, never set in the data (a public parser
+  names it the trigger number; not checked).
 
 **Aircraft controls and engines in the flight-model sync.** Data from five
 2.59 jet battles (2v2 to 4v4) and four client air duels (J-10A, F-16A,
@@ -737,8 +801,8 @@ and 11 air simulator battles of 2.63. [verified, 2026-12]
   state. State 0x21 adds one `float`.
 - Optical entry: lock time `p+49`, gimbals `p+85` and `p+117`, axis `p+149`,
   angular velocity of the axis `p+245..340` (rad/s; median 0.997 of the true
-  line-of-sight rate), half fov `p+341` and `p+373`, a `float` at `p+405`
-  (meaning not known).
+  line-of-sight rate), half fov `p+341` and `p+373`, acquisition time `p+405`
+  (see "Lock states and lock fields" below).
 - Target designation inside an entry (289 or 297 bits): capability bit,
   presence bit, position, velocity, a third vector (always 0), a bit and an
   optional `uint8`. Position median 43 to 76 m from the nearest aircraft,
@@ -748,6 +812,63 @@ and 11 air simulator battles of 2.63. [verified, 2026-12]
   velocity is at 108. The state is 2 bits: 0 search, 3 track, 2 adds the time
   `float`. The range is an `int16` with scale 30000 m, so reading it as a plain
   number gives 9% too high. [probable]
+
+**Lock states and lock fields (2.59 to 2.63).** With the layout of this
+section, every lock block ends on its last bit: 980,837 blocks of 11 air
+simulator battles of 2.63 and 709,131 blocks of 30 air battles of 2.61. The 2.59
+blocks (518, 599 and 895 bits) also do, with two differences: a designation
+has no capability bit, and its last `uint8` has no presence bit. [verified,
+2027-01]
+
+- State `uint8` [names from the client, 2027-01]:
+
+  | Value | Name |
+  |---|---|
+  | 0x00 | standby |
+  | 0x10 | power on |
+  | 0x20 | warming up |
+  | 0x30 | locking |
+  | 0x40 | tracking |
+  | 0x50 | lock after launch |
+
+  0x21 and 0x31 are sub-states of the same groups. 0x21 adds one `float`, the
+  time when it started. Optical seekers go 0, 0x20, then 0x30, 0x31 or 0x40.
+  Most radar seekers go 0, 0x20, 0x50, then 0: they get their lock after
+  launch. A few also use 0x30 and 0x40. [transitions verified]
+- Classes: 0 optical, 1 optical flow, 2 laser, 3 radar, 4 sonar, 5 satellite,
+  6 SACLOS, 7 MCLOS. Classes 1, 4 and 7 were not seen. [numbers 0, 2, 3 and 5
+  verified, the other names from a public parser; 6 was seen in 1,196 blocks]
+- Order of an entry: state, (`float` for 0x21), `float` state time, optional
+  `uint8` for optical, designation, seeker fields, one last bit.
+- Seeker fields of all classes: a "compact" bit, two gimbal angles, the axis,
+  and the angular rate. They are `float`, or `int16` with the scales π, 1 and
+  15 when the compact bit is 1. Blocks in flight use the compact form.
+- The `uint8` at the end of a designation is the track number of the
+  aircraft's own target designation. It was equal in 2,126 of 2,126 cases. The
+  last `uint8` of a satellite entry is the same number. 0 is none. [verified]
+- Radar seeker fields after the common ones, in order: a value (always 0), two
+  bits, the range, the target speed along the line of sight, a bit, the closing
+  speed, a last value, an index, two varints and an optional value.
+  [verified, 11,065 blocks]
+  - The second bit tells that the range is valid. The range is in metres
+    (ratio to the true range 1.000).
+  - The next value is the target's own speed along the line of sight in m/s
+    (median error 0.27).
+  - The third bit tells that the Doppler is valid. The closing speed is in m/s
+    (median error 0.01, quartiles ±0.3).
+  - Without a target, the range is 450 and the closing speed is −2998.
+  - The last value is small (median −3). Its meaning is not known. The
+    indexes were always 0 or −1 in server data.
+- Optical seeker fields after the half fov: the acquisition time (`float` in
+  steps of 1/48 s, growing at 1 s per second from the start of states 0x30 and
+  0x31, kept at 1.002 in 0x50), a bit and an optional world point, a varint and
+  a value (±30000), a second timer, a bit and an optional `uint8`. The world
+  point lies on the seeker axis (median 0.1° off) at 8 to 63 km. The second
+  timer also runs in steps of 1/48 s, up to 5.6 s. Its meaning is not known.
+  [verified]
+- Laser seeker fields: the common ones and the acquisition time. [verified]
+- The meaning of the last bit of an entry is not known. On radar seekers it is
+  set mostly in state 0x50.
 
 **Seeker blocks of a guided missile in flight.** The weapon sync of a missile
 carries a seeker block of a fixed bit length for each seeker kind. Read the
@@ -864,8 +985,9 @@ air duel (14,291 blocks). [verified, 2026-10]
   - Two equal `float` values at bits 341 and 373 are half of the seeker
     `fov` in radians (0.0314 for an AIM-9M with `fov` 3.6°).
     [verified, 2026-10]
-  - The `float` at bit 412 is 0.5 in states 0, 2 and 4, and ±π/5 or ±2π/5 in
-    state 3. Its meaning is not known.
+  - The `float` at bit 405 is the acquisition time (see above). An older
+    version of this page read a `float` at bit 412, which is not aligned with
+    any field. [verified, 2027-01]
 
 **Sensor kind in the sensor BLK.** The `type` of most sensor BLKs is `radar`,
 also for IRSTs and optical trackers. The transceiver tells the kind: its
