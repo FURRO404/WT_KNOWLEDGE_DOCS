@@ -2038,7 +2038,7 @@ battles: every message reads to its last bit and writes back byte-exact,
   part that still has hp never gets level 0 (all of 3,309,559 non-default
   entries in 8 ground battles). Level and
   mark equal the damage-model event stream E entries of the same hit (99.9% /
-  98.8% of 52,909 parts). Mark (0, 1, 3): meaning not known; parts killed by
+  98.8% of 52,909 parts). Mark (0, 1, 3): in another parser 0 normal, 1 damaged, 2 cut off (not checked); parts killed by
   a hit mostly keep mark 0 (8,995 of 9,877).
 - A dead ground unit gets no more pairs after the kill millisecond (its
   last state stays). A burning or damaged living unit gets small patches
@@ -2419,7 +2419,7 @@ Checked on 78 battles of game 2.63 and static reads of the 2.61 client.
 | 0xF04E | Aircraft death by drowning. 3 × `float` position | verified |
 | 0xF04F | Engine i destroyed, for an engine with no part that can be cut off. `uint8` engine, `uint8` spawn counter, `float` battle time | probable |
 | 0xF061 | Aircraft state at spawn: spawn counter, 3 weapon trigger bits, one flight model bit, a bit that is 1 on airfield spawns (probably gear down), a bit always 1 | probable |
-| 0xF09F | A turret gun finished its reload. `uint16` trigger, `uint16` gun, `uint32` (−1 or an unknown number) | verified first two |
+| 0xF09F | A turret gun finished its reload. `uint16` trigger, `uint16` gun, `uint32` (−1, or 5,798 to 55,824 seen; the rounds left in the belts in another parser) | verified first two, last unchecked |
 | 0xF0A1 | A turret reload is scheduled. `uint8` trigger, `int32` end tick at 48 per second | verified (24 of 29) |
 | 0xF0C7 | A winch detaches. `uint16` unit object id | verified |
 | 0xF0E3 `RocketAuthorityApprovedState` | State of a rocket in flight about every 0.33 s: 11 header bytes, position (3 `double`), quaternion (4 `float`), velocity (3 `double`), `uint32` tick at 48 per second, 5 zero bytes | verified |
@@ -2427,7 +2427,7 @@ Checked on 78 battles of game 2.63 and static reads of the 2.61 client.
 | 0xF14B | Damage effect on one weapon: 3 bits, `uint32` weapon slot, `uint32` index, projectile key. Tanks: probably smoke launchers; aircraft: rockets and bombs | probable |
 | 0xF14C | Damage effect on a 3D decoration of a ground unit: `uint8` index, bits fire, explosion, cut | verified |
 | 0xF17A | The shell explodes in the main gun. Payload `00 01 02` | probable (3 of 3) |
-| 0xF17B | `uint8` 0, `float` 5.0. Possibly a misfire delay | unknown (1 message) |
+| 0xF17B | `uint8` 0, `float` 5.0. Weapon misfire: weapon index and delay in seconds, from another parser | unchecked (1 message) |
 
 ECS message classes:
 
@@ -2694,7 +2694,9 @@ sent one time per team mate (7 copies in 8v8, 3 in 4v4, 2 in 3v3). Median
 **0xF095 (no name).** Object kind 4, index 0 and 1, only in the air duels.
 Field 1 `uint8` team (1/2), field 2 `int32` 0 at round start and −1 at round
 end. **0xF097 (no name).** Object kind 5 (zone), no payload, 8 in air
-battles. [unknown meaning, 2026-10]
+battles. Another parser reads 0xF095 as a respawn base with its team and a
+`disableAfter` time, and 0xF097 as the reset of a capture zone. [unchecked,
+2027-01]
 
 #### Hit messages (layout as read by WrplReplayParser)
 
@@ -2935,7 +2937,8 @@ bit and writes back byte-exact, 2026-11]
     shot (hull heading + yaw = shell azimuth within 2° in 11,073 of 11,147
     shots with a yaw over 5°);
   - the nested bit stream has one bit per crew seat of the victim (24,151 of
-    24,298). It is not the alive mask; the exact meaning is not known;
+    24,298). The last seat comes first. 1 = the seat is taken, also by a dead
+    member, 0 = vacant (24,144 of 24,151);
   - the two 32-bit vectors = the orientation of the victim and the shooter.
   H was empty in all of these streams.
   The tail's third value (`u8` result kind) sets the hit camera title: it is
