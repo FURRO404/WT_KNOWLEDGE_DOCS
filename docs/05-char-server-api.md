@@ -660,6 +660,13 @@ Headers: [verified]
 * 6 pages cover 600 squadrons. A cycle of 6 calls took 10 to 20 s at about one
   call per 1.2 s. The `char` server gave no error and no rate limit at that
   pace. A faster rate was not tested. [verified, 2026-12]
+* One `cln_clan_get` page takes 0.7 s (median) to 1.8 s (90%) from a server in
+  Europe. [verified, 2027-01]
+* HTTP 503 is load dependent. One account and one IP address with up to 5
+  player profile reads in parallel got 3.6 to 3.8 good answers per second for 3
+  hours; about 5% of the reads gave 503 and worked after 2 to 6 s. Squadron
+  calls of the same account in that time gave no 503. There was no ban.
+  [verified, 2026-12, one account; the exact limit is not known]
 * The `region` label of a squadron row is not the cluster of a battle.
   [verified]
 
