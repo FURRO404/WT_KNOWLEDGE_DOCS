@@ -283,7 +283,7 @@ term that no chapter covers has no link.
   [03 §2.6](03-replays.md#26-multi-part-server-replays).
 - **client replay**: the replay that the game client saves in its `Replays`
   folder. It is one file. Only it holds the cockpit data of its author. See
-  [03 §2.7](03-replays.md#27-client-replays-in-version-0x00018c1c).
+  [03 §2.7](03-replays.md#27-client-replays).
 - **replay part**: one `.wrpl` file of a server replay. Even parts hold a
   state, odd parts hold the packet stream. All parts share one session id. See
   [03 §2.6](03-replays.md#26-multi-part-server-replays).
@@ -334,12 +334,12 @@ term that no chapter covers has no link.
   See [03 §2.4a](03-replays.md#24a-ground-vehicles-cameras-and-missiles).
 - **kill record (`0xF058`)**: the MPI kill message. Field 2 names the vehicle
   of the killer, not of the victim. See
-  [03 §2.7](03-replays.md#27-client-replays-in-version-0x00018c1c).
+  [03 §2.7](03-replays.md#27-client-replays).
 - **`UnitDetected` (`0xF037`)**: the spot message. Unit `A` spots unit `B`. See
-  [03 §2.7](03-replays.md#27-client-replays-in-version-0x00018c1c).
+  [03 §2.7](03-replays.md#27-client-replays).
 - **cockpit message (`0xD04A`)**: `ReplayCockpitParams`, the instruments of the
   author of a client replay. See
-  [03 §2.7](03-replays.md#27-client-replays-in-version-0x00018c1c).
+  [03 §2.7](03-replays.md#27-client-replays).
 - **IdFieldSerializer**: the field table format of many messages (32-field and
   255-field forms), with 3-bit size codes. See
   [03 §2.4](03-replays.md#24-per-tick-unit-state).
@@ -440,7 +440,7 @@ term that no chapter covers has no link.
 - **gun lock**: the rule of TSS air duels that locks guns for the first 30 s of
   each round. The replay does not show it. See
   [10 §6.1](10-sre-tss-info.md#61-air-duel-missions),
-  [03 §2.7](03-replays.md#27-client-replays-in-version-0x00018c1c).
+  [03 §2.7](03-replays.md#27-client-replays).
 - **duel missions**: the `gladiators_*` missions of TSS air duels. See
   [10 §6.1](10-sre-tss-info.md#61-air-duel-missions).
 - **`dr_era5_hist`**: the SRE rating key. `member_ratings[uid].dr_era5_hist` is

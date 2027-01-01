@@ -1322,8 +1322,8 @@ players send it in server replays (in 11 air simulator battles of 2.63 it is
 **Unit spawns.** A unit spawn makes two records. [verified, 2026-10]
 
 - First, an MPI message 0xD039 (`DeferredReplicatedObjectCreate`) to the
-  global object `0x5802`. The payload is `00 01 00 cc`: a check byte, an
-  `int16` flag of 1, and the class id `cc`. Class 5 is `FlightModelWrap`
+  global object `0x5802`. The payload is `00 01 00 cc`: a flag byte, a
+  `uint16` record count of 1, and the class id `cc`. Class 5 is `FlightModelWrap`
   (aircraft). Class 6 is `IGroundModel` (tank, ship, fortification). For
   these two classes the payload is always 4 bytes (3,935 of 3,935). The
   record holds no unit id, no player and no vehicle name.
@@ -1425,10 +1425,12 @@ re-encode of every read value gives the same bytes. [verified, 2026-11]
   (3 `float`), a quaternion (4 `float`), launch velocity, one more vector, two
   `uint8` (the second is the shell type), the release time (`float`), a
   `uint32`, two vectors, a `uint8`, a `float`, three bit blocks (`uint16` bit
-  count, then the bits rounded up to a byte) and a 16-byte tail. Older parser
-  code reads only 14 bytes of that tail.
+  count, then the bits rounded up to a byte) and a tail: 16 bytes in 2.61 and
+  2.63, 15 bytes in 2.59. [verified, 2026-12, 1,364 creation packets of four
+  2.59 client replays]
 - In one sample of battles, 38 component types and 328 named components
-  occurred (17 more name hashes are not in the public table).
+  occurred. The hashes that are not in the public table are named in "ECS
+  components" below.
 - The entity messages `0x20` and `0x21` (54% of the type 6 bytes): see below.
 
 **Entity message bodies.** Each class writes its fields in order with the
@@ -1576,14 +1578,11 @@ data, 2026-11, 1 ground battle of game 2.61; not yet tested in the client]
   unit from every viewer and both teams until a later value clears the bit.
   [verified, 2.61 client static analysis + game log of a built replay,
   2026-11]
-- Unit reflection object type 13 has one variable (id 2). It is a 32-bit 0
-  at creation. It becomes a longer bit stream after the unit's first hit and
-  grows by about one entry per later hit (entries hold float-like data;
-  probably the hit-mark list: position and normal of each hole). At a kill it
-  gets one more entry of a fixed pattern (`..3fffc0..3e0fc0..`, seen on
-  several units). A new life starts again at 0. Copying a unit's stream into
-  a built replay without its kill carries the kill's entry along.
-  [data verified in 1 ground battle; the meaning is probable, 2026-11]
+- Unit reflection object type 13 has one variable (id 2), the effect slots of
+  the unit (layout: "Kind 13" below). It is a 32-bit 0 at creation, gets used
+  slots after hits and one more at a kill, and starts again at 0 in a new life.
+  Copying a unit's stream into a built replay without its kill carries the
+  kill's entry along. [data verified in 1 ground battle, 2026-11]
 - The spectator roster text comes from `scripts/replays/spectator.nut`
   (`getPlayerStateDesc`): a player in play whose `isDead` is true and who has
   0 deaths shows `spectator/player_connecting` ("Connecting"); a living one
@@ -1743,7 +1742,9 @@ events. [verified, 2026-10, 51,157 messages]
   by 10.
 - Class id byte: the top `n` bits are the class id, the next bit is an odd
   parity bit of the class id, the rest is padding. `n` is the bit length of
-  the larger of the two counts in the type 8 packet (6 for 50 messages).
+  the larger of the two counts in the type 8 packet. There are 50
+  server-to-client classes in 2.59, 52 in 2.61 and 56 in 2.63, so `n` is 6 in
+  all of them.
   The parity bit was correct in 51,157 of 51,157 messages.
 - The class id indexes the server-to-client message hashes of the type 8
   packet, sorted in ascending order. The type 8 payload is a `uint16` count,
@@ -1751,7 +1752,7 @@ events. [verified, 2026-10, 51,157 messages]
   hashes. The client-to-server hashes come first.
 - A message hash is the 32-bit FNV-1 hash (not FNV-1a) of the class name.
   An ECS event sent on the network has the class name of the event plus
-  `NetMsg`. 42 of 50 server-to-client names were found, for example
+  `NetMsg`. Most server-to-client names were found, for example
   `EventDamagePartKilledNetMsg` (`0xd9bb0dac`), `EventSpawnBulletNetMsg`
   (`0x9503de54`), `DasEventMsg` (`0x9aae167c`).
 - The largest classes by bytes: `DasEventMsg` (9,311 messages),
@@ -1772,6 +1773,14 @@ plus `NetMsg`. Engine classes keep the name of the engine source.
   classes `0x7be55262` `ClientControlledEntityDasEventMsg`, `0xae9ad41f`
   `ClientDasEventMsg`, `0xc86d153f` `DasEventHandshakeMsg` and `0xfa420ecb`
   `ClientSQEventMsg`.
+- New in 2.63: `0x2a8a8cef` `EventAimMemPointNetSkipLink` and `0xe879b3e4`
+  `EventAimMemPointNetLinkedSlots` (both plus `NetMsg`; the event names are in
+  the client). `0x517239f7` and `0xc15ae071` are also new and have no name.
+  None of the four was seen in 31 battles of 2.63. [verified by hash, 2026-12]
+- `0x0655c599` has no name. It occurs only in client replays, to entity 1:1:
+  a varint length and that many bytes that look random (24 to 78,000 bytes).
+  Probably encrypted anti-cheat data. [verified layout, probable meaning, 2.59,
+  2026-12]
 - Probable names, from a hash search only: `0x2a247962`
   `RiDestrDataUpdateMsg` (to the global entity, all through ground battles,
   a bit stream with lists of object ids), `0x773e4201` `RiDataSnapshotMsg`
@@ -1927,12 +1936,11 @@ time. [verified for the repeats, 2026-10]
   1 ground model (tank, ship), 11 global, 12 and 13 effects, 14 player, 15
   team, 16 and 17 damage state of an aircraft and of a ground model, 22
   mission area, 25 weapons.
-- The vehicle objects (types 0 and 1) send variable ids that the known
-  variable list (ids 5 to 64) does not hold: 2, 12, 13, 54 and 67 to 137.
-  They are 71% of the type 1 variable bytes. The largest is id 126 on
-  tanks: 1,344 bits, 8,334 times.
+- All variable ids with their names are in "Reflection variable list" below.
+  On tanks the largest is id 126 (1,344 bits).
 - The damage-state objects (types 16, 17) send variable 3 (a flag byte, a
-  `uint16` count, then the entries) and variable 4 (38 bits, not decoded).
+  `uint16` count, then the entries) and variable 4 (the
+  decoration mask).
 
 **Reflection variable names and coders.** Each variable is registered in the
 client by a call that passes the variable meta, the persistent id, the name,
@@ -1960,9 +1968,9 @@ statically from the binary. [verified, game 2.61, 2026-11]
   ammo-part mask}, ended by varint 0xFFFF. Tank ground-model id 126 (1,344
   bits) is 24 x {`u8`, `u32`, `u8`, `u8`} rearm slots.
 - Checked against 6.7 million records: 418 of 426 seen (type, id) pairs
-  decode to their exact field size. Not decoded: effect emitters (type 13,
-  coder depends on the emitter class), game events (type 12), part of
-  `GeneralState` custom state, and a ship variable list (id 148).
+  decode to their exact field size. The layouts of the other ones (types 12 and 13, the
+  `GeneralState` custom state and the ship variable 148) were found later, see
+  "Kind 12", "Kind 13" and "Still raw" below.
   [verified, 2026-11]
 
 **0xF09A and 0xF0CB: unit part damage state.** They go to the damage-state
@@ -2031,11 +2039,12 @@ battles: every message reads to its last bit and writes back byte-exact,
   dead X-ray. [probable, in-game looks at built replays, 2026-11]
 
 **0xD039 batches.** A 0xD039 with bit 15 of the `int16` flag set holds a
-zstd block (varint packed size, varint raw size). In these replays they come
-about every 90 s and hold large objects, mostly class 14 (`ObjectsGroup`,
-the map objects). [verified for the frame, 2026-10]
+zstd block (varint packed size, varint raw size). In server replays they come
+about every 90 s and hold large objects, mostly `ObjectsGroup` (the map objects,
+class 14 up to 2.61 and 15 in 2.63). [verified for the frame, 2026-10]
 
-The payload is a `uint8` flag (0 in 44,818 of 44,818), a `uint16` count (bit
+The payload is a `uint8` flag (0 in all server replays; 1 on the zstd batch that
+a client replay holds every 60 s), a `uint16` count (bit
 15 = zstd) and the records. A record is a `uint8` class id and its fields. The
 class id is the position in the list of class names in ASCII order. In 2.61:
 0 `Airfield`, 1 `BombingZone`, 2 `CaptureZone`, 3 `DMSquad`, 4 `ExitZone`, 5
@@ -2104,20 +2113,20 @@ Names, read from the 2.61 client registration calls (id name:wire form). Every i
 
 Base unit (kinds 0, 1, 9, 10): 2 dummyVarForCrewLayout, 5 dummyVarForMissionAddText (2 strings), 6 visualReloadProgress u8 (gone in 2.63), 7 briefMalfunctionState u16, 8 bombDelayExplosion f32, 9 delayWithFlightTime bool, 10 rocketFuseDist f32, 11 dummyForDeathInfo, 12 lastContactFrom vec3, 13 lastContactTo vec3, 14 lastContactTimeRel f32, 15 repairAssistee eid, 16 repairAssistant eid, 17 invulnerable bool, 18 enableGunners u8, 19 vulnerableByUnitUId int, 20 dummyForUnitFlags u32, 21 lowRateUnitFlags int, 22 unitState u16, 23 unitArmyNo u8, 24 stealthRadiusSq f32, 25 stealthArmyMask u8, 26 scoutStartTime f32, 27 scoutCooldown f32, 28 prepareRepairAssisteeTime f32, 29 nextUseArtilleryTime f32, 30 killer, 31 lastContactTime f32, 32 maskingFactor f32, 33 isAlternativeShotFreq bool, 34 isNeedRepairHelp bool, 35 prepareRepairAssistantTime f32, 37 prepareRepairCooldownsTime f32, 38 repairCooldowns bool, 39 fpvShellCameraControlEnabled bool, 40 curNightVisionMode int, 43 allowBailout bool, 45 extinguishAssistee eid, 46 extinguishAssistant eid, 47 prepareExtinguishAssistantTime f32, 48 isNeedExtinguishHelp bool, 49 supportPlanesCount int, 50 supportPlaneCatapultsFuseMask u8, 51 timeToNextSmokeScreen f32, 52 smokeScreenCount u8, 53 smokeScreenActived bool, 54 brokenTurretDriveJammedTime vec3, 55 brokenTurretDriveSpeed f32, 56 brokenTurretDriveMult f32, 57 isBreechDamaged bool, 58 hasModuleEffectsToRepair bool, 59 moduleEffectsRepairAtTime f32, 60 farthestExitZoneId int, 61 fuseModeIndex int, 62 lastBuildingTime f32, 63 crewStatMult f32, 64 enableCiwsGunners u8.
 
-Aircraft (kind 0): 67 timeRepair f32, 68 repairTimer f32, 69 timeToRearm f32, 71 persistentAerobaticsSmoke bool, 79 brokenPropFlags u8, 80 wingBreakRnd u8, 82 extThrustMult f32, 83 timeToRefuel f32, 84 timeToSurrender f32, 86 isOnAirfieldAndCanRearmedVal bool, 87 persistentAerobaticsSmokeId int, 88 ignoreCollisionDamage bool, 89 childUnit eid, 90 parentUnit eid, 92 droppedPlaneYawPitch vec3, **93 new in 2.63, no name** (u8 count n, then n x 64 bits; 153,268 + 103,522 records; not decoded).
+Aircraft (kind 0): 67 timeRepair f32, 68 repairTimer f32, 69 timeToRearm f32, 71 persistentAerobaticsSmoke bool, 79 brokenPropFlags u8, 80 wingBreakRnd u8, 82 extThrustMult f32, 83 timeToRefuel f32, 84 timeToSurrender f32, 86 isOnAirfieldAndCanRearmedVal bool, 87 persistentAerobaticsSmokeId int, 88 ignoreCollisionDamage bool, 89 childUnit eid, 90 parentUnit eid, 92 droppedPlaneYawPitch vec3, **93 new in 2.63, no name** (u8 n, then n x 64 bits; n is 0 in 97% of the records; meaning not known).
 
 Ground model (kind 1, tank and ship): 67 isUnderwater bool, 68 underwaterTime f32, 69 superArtilleryCount u8, 70 camoGamma f32, 72 scorched bool, 73 healingCrewPart u16, 74 timeToHealingCrew f32, 75 gunnerTargetingQuality f32, 76 gunnerTargetingSpeedYawMult f32, 77 gunnerTargetingSpeedPitchMult f32, 78 timeToRearmNextBullet, 79 timeToRearmNextSecondaryBullet, 80 timeToRearmNextRocket, 81 timeToRearmNextSmokeGrenade, 85 timeToRearmNextTorpedo, 86 timeToRearmNextBomb, 87 timeToRearmNextMine (all f32), 88 playAnimId int, 89 timeToRearmNextMachineGun, 90 timeToRearmNextCoaxialGun, 91 timeToRearmNextMortar, 92 engineBrokenCooldownTimer, 93 transmissonBrokenCooldownTimer (f32), 96 batteryCharge f32, 97 deathEffectFireAmmo, 98 deathEffectOpenHatches, 99 deathEffectFireTotal, 100 deathEffectBarrelDown, 101 deathEffectCutAttaches, 102 isOpticRaised, 103 moveSysTraceRI (bool), 104 stealthCharge f32, 105 stealthEnabled bool, 106 stealthAnimTimer f32, 109 maxSpeedMult f32, 110 maxPowerMult f32, 111 fullExploded bool, 112 currentTriggerNo int, 113 isSpawnCamper bool, 114 sensorsExRefl u8, 115 deathEffectDamaged bool, 126 dummyVarForRearmState, 127 dummyVarForIndependentRearm (u32 list), 129 isEnableAlternativeTankControl bool.
 
 Tank level 3: 134 irProjectorEnabled bool, 135 dummyVarForTerraform, 136 sightDistance f32, 137 dummyVarForWeaponCooldown (u32 n, n x {u32, f32, u32}), 138 dummyVarForTrackDamage (2 bool), 140 gunnerAvailableTime f32, 192 rageScannerActive bool, 193 isCrewRegenerating bool.
 
-Ship level 3: 132 shouldDieAndFlip, 133 isPeriscopeEnabled, 134 periscopeCanBeEnabled (bool), 135 timeToKraken f32, 136 curTriggerGroup int, 137 isGrounded bool, 138 isSeparatedEnginesControl, 139 isVeryFewCrew (bool), 140 speedBoosterTime f32, 141 speedBoosterCount u8, 142 speedBoosterActivated bool, 143 speedBoosterStartTime f32, 144 metapartsRepairProgress f32, 145 oxygenAmount f32, 146 isElectronicWarfareActive, 147 isAbovePeriscopeDepth (bool), **148 dummyVarForPatches** (not decoded), 149 arePriSecTriggersCombined, 150 isCapturedByAsm (bool), 151 selectedEnemyBuoyancy int, 152 dummyVarForCrewLayoutInit u16, 153 isCoverDestroyed bool, 154 dummyVarForCapturers (eid list), 155 dcExplosionDepth f32, 156 lastCiwsActivateTime f32.
+Ship level 3: 132 shouldDieAndFlip, 133 isPeriscopeEnabled, 134 periscopeCanBeEnabled (bool), 135 timeToKraken f32, 136 curTriggerGroup int, 137 isGrounded bool, 138 isSeparatedEnginesControl, 139 isVeryFewCrew (bool), 140 speedBoosterTime f32, 141 speedBoosterCount u8, 142 speedBoosterActivated bool, 143 speedBoosterStartTime f32, 144 metapartsRepairProgress f32, 145 oxygenAmount f32, 146 isElectronicWarfareActive, 147 isAbovePeriscopeDepth (bool), **148 dummyVarForPatches** (fields not known, see below), 149 arePriSecTriggersCombined, 150 isCapturedByAsm (bool), 151 selectedEnemyBuoyancy int, 152 dummyVarForCrewLayoutInit u16, 153 isCoverDestroyed bool, 154 dummyVarForCapturers (eid list), 155 dcExplosionDepth f32, 156 lastCiwsActivateTime f32.
 
 Other kinds: 3: 2 isVisible, 4 dummyVarForChangeTm. 4: 2 curEnabledTime, 3 curZoneIntegrity, 4 dummyVarForChangeArea, 5 hudNumber. 5 (zone, by zone class): 2 armyNo, 3 flags, 67 mpTimeX100 / curZoneIntegrity / showOnTacticalMap, 68 conqTeam / reloadExplosives, 69 iconIdx, 70 dummyVarForCapturers, 71 dummyVarForCapturePart, 72 dummyVarForNumOfActiveCapturers. 6: 2 army, 3 missionObjective, 4 active, 5 visibilityTeamMask, 6 dummyVarForModules. 8: 2 status, 3 extendedEnding, 4 timeLeft, 5 targetPlayerId, 6 starterPlayerId, 7 targetPos, 8 timeToSwitchTarget, 9 customTimerValue. 11 object 0x5801: 2 timeToStayInRespawn, 3 countDownTimer, 4 state, 5 defaultTeam. 11 object 0x5804 (GeneralState): 2 lastSuperArtilleryTime, 3 battleAreaChangeTime, 4 battleAreaChangeToId, 5 useCustomSuperArtillery, 6 timeLeft u16, 7 dummyForBombingEvent, 8 customState (BLK), 9 forcedMapCellsAir, 10 forcedMapCellsGround, 11 dummyForUnlimitedControlEvent, 12 waterWindStrengthClamp, 13 weatherEffectsDummyVar, 14 dummyForExitZonesSettings, 15 dummyForMapTimers, 16 totalDomTeam, 17 totalDomTime, 18 totalDomMult. 0x5808: 2 teamAvgEloRatings (3 floats). 12: 2 dummyVarForEmitters. 13: 2 dummyVarForEvents. 15 team: 2 score, 3 tickets, 4 orderCooldownTotal, 5 orderCooldownLeft, 6 spawnScore f32, 7 roundScore f32. 16/17: 3 dummyVarForDamagedStateReflection, **4 dummyVarForDecorMask** (u8, varint n, n-bit mask: the decoration mask, pairs with 0xF14C; reads exactly on all records). 18: 2 reflectionHandlerVariable. 20: 2 score f32, 3 ordersUsed u8 (2.61 only). 21: 2 visible, 3 forTeam. 22: 2 areaFlags, 3 mapVisibilityDist. 25: 2 dummyVarForAmmoPartsMask.
 
 Player (kind 14): 2 uid, 3 invitedNickName, 4 nickLocKey, 5 clanTag, 6 title, 7 publicFlags, 8 decals (BLK), 9 team, 10 countryId, 11 memberId, 12 customState (BLK), 13 score u16, 14 dummyForSupportPlanes, 15 dummyForCrewUnitsList, 16 disabledByMatchingSlots, 17 brokenSlots, 18 wasReadySlots, 19 spareAircraftInSlots, 20 ownedSlots, 21 classinessMark, 22 timeToRespawn, 23 timeToRespawnInCoop, 24 forcedRespawn, 25 timeToKick, 26 guiState, 27 spectatedModel eid, 28 dummyForCountUsedSlots, 29 dummyForSpawnCosts, 30 dummyForSpawnDelayTimes, 31 dummyForKillStreaksProgress, 32 stateRefl u16, 33 squadScore, 34 ownedUnitRef, 35 controlledUnitRef, 36 supportUnitRef, 37 wreckedPartShipUnitRef, 38 dummyForRoundScore, 39 dummyForPlayerStat, 40 dummyForFootballStat, 41 realNick, 42 squadronId, 43 forceLockTarget u16, 44 cachedIsAutoSquad, 45 nickFrame, 46 missionSupportUnitRef, 47 missionSupportUnitEnabled, 48 rageTokens u16, 50 numFreeSpareUsed, **51 new in 2.63, no name** (32 bits, 0 in the samples; 40,180 records).
 
 ##### Kind 12 `dummyVarForEmitters` [layout verified on 61,450 records of 16 battles, 2.61 and 2.63; meaning of the values unknown]
-- Correction: older versions of this page had the names of 12:2 and 13:2 the wrong way round. 12:2 is the emitter variable of aircraft, 13:2 the event variable of ground units and ships.
+- 12:2 is the emitter variable of aircraft, 13:2 the event variable of ground units and ships.
 - One kind 12 object per aircraft (extended uid = the aircraft entity); tanks have none in these battles.
 - Wire: `u8` n, n x `u32` (little-endian: bits 0-6 a small value, bits 7 and up a slot index), then 128 bits. Size is always 136 + 32 n bits.
 - The full state has n = 163 with slots 0 to 162 in order (177 of 177 full states, same n on every aircraft type, props and jets). An update lists only the changed slots.
@@ -2136,12 +2145,13 @@ Player (kind 14): 2 uid, 3 invitedNickName, 4 nickLocKey, 5 clanTag, 6 title, 7 
 - The last values in the stream are equal to the results BLK for all 240 players of 9 battles. Non-zero values were seen for 0, 1, 2, 3, 6, 7, 10, 11, 12 and 22. The names of the others are probable.
 
 ##### Still raw
-- 0:93 (2.63, no name): u8 n + 64 n bits.
-- 1:148 ship `dummyVarForPatches`: u8/varint n + 129 n bits (plus 8 to 32 extra bits in some); fields unknown.
-- 1:137 tank `dummyVarForWeaponCooldown`: reads in 2.61, but raw in part of the records (sizes 32 + 96 n still fit u32 n, n x 96 bits).
+- 0:93 (2.63, no name): u8 n + 64 n bits (63,756 of 63,756). n goes up to 26 or more. The 64 bits are not decoded.
+- 1:148 ship `dummyVarForPatches`: u8 n + 129 n bits in 98% of the records (all 3,748 in a 2.63 sample). In 2% of one 2.61 naval battle 8 to 32 more bits follow. Fields unknown.
+- 1:137 tank `dummyVarForWeaponCooldown` is solved: u32 n, n x {u32, f32, u32} reads every record of 2.61 and 2.63. On ships the same id is a bool, so a reader must know the unit type; the ids in one record do not always tell it.
 - 6:6 `dummyVarForModules`: 2.61 form is bit, bit, [5 x u32] (2 or 162 bits); 2.63 has one more bit (3 or 163 bits). The 2.61 reader fails on all 2.63 records (3,532 + 27,634).
-- 11:7 `dummyForBombingEvent`: always 40 zero bits. 11:8 `customState`: varint length + BLK + 7 bits fits most; 954 of 2,560 fail in 2.63 ground.
-- 14:51 (2.63, no name).
+- 11:7 `dummyForBombingEvent`: always 40 zero bits.
+- 11:8 `customState` is solved: varint byte length + binary BLK. Nothing follows in a third of the records and 7 more bits follow in the others (1,030 of 1,030 in samples of 2.59 and 2.63).
+- 14:51 (2.63, no name): 32 bits, always 0 in 10,274 records.
 
 ### 2.4c Other MPI messages
 
@@ -2245,8 +2255,10 @@ bits. [verified, 2026-12, 8,207 messages for the layout]
 
 **0xF0C3 `MessageStartGame`.** 17 to 66 copies per battle. `double` at +3:
 battle time in seconds (median 0.020 s or less from the packet time). `uint8`
-N at +11 (7 to 13 seen), a varint bit length of 32N, then 4N bytes that are the
-same in all copies of a battle; their meaning is unknown. [verified, 2026-12]
+N at +11 (7 to 13 seen), a varint bit length of 32N, then N `uint32` that are the
+same in all copies of a battle. Another parser reads them from the client as
+hashes of the level and its resources. [layout verified, 2026-12; meaning not
+checked]
 
 #### Units in general
 
@@ -2844,7 +2856,9 @@ The game splits a server-recorded match into several `.wrpl` part files.
 `ServerReplayReader` both follow this rule. A client replay is a single
 self-contained file; `isServer` is false and there are no parts.
 
-### 2.7 Client replays in version `0x00018C1C`
+### 2.7 Client replays
+
+Most facts here come from version `0x00018C1C` (game 2.59).
 
 Two client replays of custom air duels (game 2.59, 1.8 MB and 2.5 MB, header
 `version` `0x00018C1C`) gave these results. [verified, 2026-10]
@@ -2855,10 +2869,18 @@ Two client replays of custom air duels (game 2.59, 1.8 MB and 2.5 MB, header
   and fails with error code -70 (destination too small). Use a streaming
   decoder, or give a larger buffer. Server parts are small, so they did not
   show this problem.
-- **The ECS uid link does not decode.** The `aircraft+player_unit` entities
-  give no `uid`, `playerId`, or unit name with the 2.58 component layout. The
-  flight stream (type 2) still decodes and gives one track for each aircraft
-  unit id. One unit id holds all the rounds of a duel.
+- **ECS entities read as in server replays.** All 172 `player_unit` entities of
+  four client replays gave `uid`, `unit__playerId` and `unit__className` with the
+  layout of 2.4b. (A reader with the 2.58 component layout got none.) One unit id
+  holds all the rounds of a duel. [verified, 2026-12]
+- **Type 7 packets are full ECS states.** One comes every 60 s (the header
+  `snapshotPeriodSec`). Body: `uint16` entity count, then for each entity a
+  `uint8` 0, the entity id, a varint size and the same block as in an ECS
+  creation (2.4b). Template and component indexes start again in each packet.
+  Then comes a `uint16` template count and for each template a varint id and its
+  definition, with its own component indexes, and 8 bytes `01 00 00 00 00 00 00
+  00`. [verified, 2026-12, 135 of 135 packets read to the last byte, 15,817
+  entities]
 - **The kill record ties a unit id to a player.** The kill message is an MPI
   (type 4) packet whose payload starts with `02 58 58 F0`, then a 32-field
   `IdFieldSerializer` table. The fields that were checked:
@@ -2870,7 +2892,7 @@ Two client replays of custom air duels (game 2.59, 1.8 MB and 2.5 MB, header
   | 3 | `uint16` | Victim unit id (low 11 bits), the same id as the flight stream. |
   | 4 | `uint16` | Killer unit id (low 11 bits). `0xFFFF` for a crash with no killer. |
   | 10 | string | Weapon or round name, for example `ap_i_t` or `he_frag_i`. |
-  | 11 | `uint32` | Not a player id. Values 0 to 10 were seen. Meaning not known. |
+  | 11 | `uint32` | Death reason, the same code as the second value of `dummyForDeathInfo` (2.4b): mostly 14 (also 11, 16, 17, 18, 21, 31) on ground units, mostly 0, 1, 3, 9 and 10 on aircraft. Where both records were found, they were equal in 724 of 725 kills of 2.59, 2.61 and 2.63. [verified, 2026-12] |
 
   Fields 1 and 4 together give the unit id of each player who scores a kill.
   The kill counts that this gives agree with the kills and deaths in the
@@ -2883,24 +2905,26 @@ Two client replays of custom air duels (game 2.59, 1.8 MB and 2.5 MB, header
   Read as the killer's vehicle, every file was correct. Crash records, which
   have no killer, have an empty field 2. [verified, 2026-10]
 - **Two MPI messages carry hits.** They use the same 32-field table after a
-  4-byte signature.
-  - `02 58 56 F0` is damage with an attacker. Field 1 is the victim unit id,
-    field 3 the victim vehicle name, and field 4 the attacker unit id
-    (`0xFFFF` when there is no attacker, then field 5 is 1). It occurs in both
-    directions, but only a few times in each round.
-  - `02 58 18 F1` is a hit by the replay author (the hit marker). Field 1 is
-    the target unit id, and field 2 is a `uint16` with an unknown meaning
-    (maybe the part that was hit). It comes in bursts, often several messages
-    in the same millisecond. In a duel where the author died three times to
+  4-byte signature. Server replays have both too.
+  - `02 58 56 F0` is 0xF056 `TextCriticalHitReport` (2.4c). Field 1 is the
+    victim unit id, field 3 the **attacker's** vehicle name, and field 4 the
+    attacker unit id (`0xFFFF` with field 5 = 1 for a fire). Older versions of
+    this page called field 3 the victim's vehicle. Where the two vehicles were
+    different and the attacker was named, it was the attacker's in 212 of 212 messages. With a fire the name can also be of another vehicle. [verified, 2026-12, 2.59, 2.61 and 2.63]
+  - `02 58 18 F1` is 0xF118 `UnitDamagePartKill`. Field 1 is the damaged
+    aircraft, and field 2 is the global part id (`int16`, −1 also occurs): the
+    ids name airframe parts such as `tail_dm`, `wing_l_dm` and `pilot_dm` in the
+    part name list of the same game version. It comes in bursts, often several
+    messages in the same millisecond. In a client replay it holds only the hits
+    of the replay author (the hit marker). [verified, 2026-12, 1,404 messages; the "only the author" rule is from 2.59 duels] In a duel where the author died three times to
     gunfire, no message named the author's unit, and all of them named the
     opponent. So a client replay gives the author's hits on others, but not
     the hits that others make on the author.
 - **The ECS create record names the vehicle.** In the type 6 packets that
   create a player aircraft, the vehicle name (a length byte, then the name) is
   followed by a mission slot name such as `t2_player03_0` (also with a length
-  byte). There is one record for each player aircraft. A player who never dies
-  has no kill record with a vehicle name, so this record is the only source of
-  that vehicle name that was found.
+  byte). There is one record for each player aircraft. This record
+  is the source of the vehicle name of a player who never scores a kill.
 - **The results BLK of a client replay** holds `timePlayed`, `authorUserId`,
   `author`, an empty `matchingInfo`, a `player` list (`name`, `clanTag`,
   `userId`, `team`, `kills`, `deaths`, `assists`, `score`, and more; unused
@@ -2954,14 +2978,17 @@ Two client replays of custom air duels (game 2.59, 1.8 MB and 2.5 MB, header
   the gun aim circle in world axes at byte 39, and the zoom at byte 53
   (1.192 in the normal view, 5 to 11 in the gunner sight). In the gunner
   sight of a casemate tank destroyer, the aim yaw followed the hull yaw
-  (median 7.9°). Server air battles have no such message.
-  [verified, 2026-10]
-- **The client camera 0xD043** has the same parts: a quaternion at byte 8,
-  the offset at byte 40 and a unit direction at byte 52.
-  [verified, 2026-10]
-- **The camera message 0xD043 (`ReplayCameraParams`)** also occurs only in
-  client replays, with a fixed length of 70 bytes and about 6 messages per
-  flight-model sync. It was not decoded.
+  (median 7.9°). Aircraft of players send the same message in server replays.
+  [verified, 2026-10; aircraft 2026-12]
+- **The client camera 0xD043 (`ReplayCameraParams`)** occurs only in client
+  replays, with a fixed length of 70 bytes and about 6 messages per flight-model
+  sync. It is an id-field message: field 1 the camera quaternion (the view
+  direction is (0, 0, 1) turned by it), field 2 the camera offset from the
+  aircraft in world axes (median 16 m, behind the view direction), field 3 a
+  `float` zoom (1.0 in the normal view), field 4 the same offset in the axes of
+  the aircraft (x along the nose), field 5 a unit direction close to the view
+  direction (probably the mouse aim), field 6 a bit (always 0), field 7 a
+  `uint16` (always 1). [verified, 2026-12, 182,792 messages; field 5 probable]
 - **A mission's gun lock is not in the replay.** Two client replays of a
   custom air-duel mission with a TSS-style gun lock (25 rounds) were checked.
   For the TSS duel missions and their gun lock, see
