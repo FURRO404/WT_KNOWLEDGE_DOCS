@@ -328,16 +328,15 @@ Y, Z float64}`. `WrplReplayParser`'s `unit::Unit` keeps a `positions` vector of
 `SpaceTime{time_ms, Point3 location}`. `snapshotPeriodSec` and
 `segmentLengthSec` in the header set the snapshot and segment cadence.
 
-**Ground vehicles.** Movement rides in MPI (type 4) packets. `wrpl-inspector`'s
-movement parser matches a fixed byte pattern at the packet start, reads a
-compressed entity id, then reads three little-endian `float64` values at byte
-offsets 11, 19, and 27 (plus the byte offset that the compressed id consumed).
-`wrpl-inspector`'s README calls this "full precision ground unit movement".
+**Ground vehicles.** Movement rides in MPI (type 4) packets, in the ground sync
+0xF074 (see 2.4a). Its positions are packed, not `float64`. The message with
+three `float64` at the payload offsets 11, 19 and 27 is 0xF0F7, a thrown tank
+turret (see 2.4c).
 
 **Aircraft.** Type 2 packets carry flight-model records: position and
 orientation samples, plus one sensor-state record per onboard sensor. Sensor
-type 1 is radar-like, type 2 is IRST-like, type 4 is unknown, and type 3 is not
-seen in captured replays. Each sensor record ends with an optional contact list:
+kind 1 is a radar or IRST, kind 2 is a laser. Kinds 3 and 4 have a layout in
+the client, but they were not in any of 6.1 million records of 2.61 and 2.63. Each sensor record ends with an optional contact list:
 up to 63 `uint32` entries, each `0xFFFF0000 | unit_uid`, which name the units
 that the sensor detects. `WrplReplayParser`'s `PositionSync.cpp` decodes the
 same records and unpacks quantized fields with `netutils::UNPACKS<int16_t>` at a
@@ -356,7 +355,7 @@ decompiled client reader]
   and that many bits; a zigzag varint weapon count, and for each weapon a
   zigzag varint of rounds left, a zigzag count and that many zigzag values;
   the position (3 `float`), a packed `uint32` attitude, a packed `uint32`
-  velocity; an align to a byte and 7 bytes; an engine count (`uint8`, at most
+  velocity; an align to a byte and 7 bytes (2.63 adds one optional field here, see below); an engine count (`uint8`, at most
   15) and for each engine {bit, `uint8`, `int16` when the bit is set, bit and
   `int8` when set, `uint8`, `uint8`}; a sensor count (`uint8`, at most 8), the
   sensor records and a `uint8` when the count is not 0; a countermeasure
@@ -394,11 +393,15 @@ decompiled client reader]
 of version `0x00018C37`; the first version with the change is not known, it is
 after `0x00018C2D` and probably not later than `0x00018C33`]
 - Aircraft record: a bit follows the 7 aligned bytes, before the engine count.
-  When it is set, a `uint16` follows. The bit was never set in this data.
+  When it is set, a `uint16` follows. Only the F-35 family set it (6,587 of
+  564,691 records in 3 air simulator battles). The value is four 4-bit numbers
+  from 0 to 15 (`0x0F00` is the most common), probably how far each weapon bay
+  door is open. [verified layout and aircraft, probable meaning]
 - Target-designation record: one more bit at the end. When it is set, a varint
   follows. The ground sync 0xF074 uses the same record, so it changes too. The
-  bit was clear in all 9,578 records, and no aircraft record had a target. The
-  varint is from a reference parser and was not seen.
+  bit was clear in all 9,578 ground records and in all 617,020 aircraft records
+  of 3 air simulator battles. The varint is from a reference parser and was not
+  seen. An aircraft record had up to 8 targets.
 - With this layout, all 115,264 type 2 packets read with no error, and all
   10,859,797 ground states end in their last byte. With the 2.61 layout,
   107,708 of the type 2 packets fail and 1,511 ground states do not fit.
@@ -644,11 +647,18 @@ those battles never sent the afterburner value. [verified, 2026-10]
   no ECS replication. [verified, 2026-10]
 - The countermeasure states were empty in server replays. In 7 recent client
   replays (helicopters and jets) the count was not 0 in 5,785 syncs. The two
-  `uint16` values behind their flag bit were present in 8,561 syncs, mostly
-  (0, 0). Their meaning is not known. [verified, 2026-10]
-- Client replays have 100 to 200 more bits after the three `float` values at
-  the end of the sync. The parser does not read them. [verified, 2026-10]
-- After the last aircraft record (uid 0x7FF), the sync ends with three
+  16-bit values behind their flag bit were present in 8,561 syncs, mostly
+  (0, 0). They are signed angles in 1/64 degree, yaw then pitch: in 2.63 all
+  values lay in −153° to +95° and −59° to +85°. Only bombers and attackers with
+  turrets (Tu-2, Pe-8, Lancaster) and jets with a targeting optic (Su-34,
+  F-35A, Su-30SM2) sent them, so they are probably the aim of the gunner view
+  or of the optic. [verified values, probable meaning, 2026-12, 11,892 records]
+- The sync ends after the three `float` values, also in client replays (31,914
+  of 31,952 packets of four 2.59 client replays). The other 38 packets have 13
+  more bytes, not decoded. In exactly these packets one aircraft record has the
+  first of its two flag bits set and the second clear. [verified, 2026-12]
+- After the last aircraft record (the end marker is uid `0x3FFF`, also in 2.59),
+  the sync ends with three
   `float` values. In a client replay they are the world position of the
   author's own aircraft: equal to its sync position (0.0 m) in 2,195 of 2,199,
   3,120 of 3,132 and 17,397 of 17,412 syncs of three duels. In a server
@@ -673,8 +683,7 @@ and 11 air simulator battles of 2.63. [verified, 2026-12]
   the block (1 to 3 seen); the 2.61 client writes 9 flags. A parser built from
   the client writer reads 161,643 of 161,643 blocks of one 2.63 battle.
   [verified]
-- Class ids: 0 optical (IR and TV), 2 laser, 3 radar, 5 probably ground point
-  guidance (the 281-bit entry: `uint8` state, `float` time, a far world point,
+- Class ids: 0 optical (IR and TV), 2 laser, 3 radar, 5 satellite guidance to a ground point (the 281-bit entry: `uint8` state, `float` time, a far world point,
   a small vector, `uint8`).
 - With `p` = the flag bit: the state is a full `uint8` at `p+41` (0, 0x20,
   0x21, 0x30, 0x31, 0x40, 0x50). Its top 3 bits are the old 0, 2, 3, 4, 5
@@ -734,7 +743,7 @@ of a guided missile holds a `float` and one bit. [verified, 2026-10]
   since launch in seconds. It was a median 0.02 s from the replay's time
   since launch in 46,841 blocks.
 
-**Lock slots in the block at the end of the aircraft sync.** The block
+**Lock slots in the block at the end of the aircraft sync (2.61).** The block
 starts with nine slots. Each has a present bit and, when it is set, a
 `uint32` weapon number and a `uint8` class, then the lock state. Slot 0 is
 for air-to-ground missiles, slot 1 for air-to-air missiles, slot 2 for guided
@@ -746,16 +755,18 @@ slot. The length of the
 block thus depends on which slots are used. [verified for the first used
 slot, 2026-12, 13 battles, game 2.61]
 
-**Seeker blocks of a missile still on the aircraft.** The flight-model sync
-of an aircraft ends with a flag bit and an optional seeker block, probably
-for the selected missile. Data from a 2.59 4v4 jet battle (5,368 blocks) and a client
+**Seeker blocks of a missile still on the aircraft (2.59 offsets).** The
+flight-model sync of an aircraft ends with a flag bit and an optional seeker
+block. It is the slot list described above: one slot for each selected weapon
+kind, so its length depends on the used slots. The fixed offsets below are for
+the slot layouts of 2.59. Data from a 2.59 4v4 jet battle (5,368 blocks) and a client
 air duel (14,291 blocks). [verified, 2026-10]
 
 - In one 4v4 battle the block had one of three lengths: 518, 599 or 895
   bits. The length follows the state of the selected missile: the same PL-12
   gave all three lengths. Over 173 replays there are more lengths (for
-  example 379, 443, 572, 668 and 807 bits), probably one set for each missile
-  kind. [verified, 2026-10]
+  example 379, 443, 572, 668 and 807 bits), because other slots and seeker
+  classes were in use. [verified, 2026-10]
 - For the replay author in the J-10A client duel, the block had 599 bits
   between launches and 895 bits in each period that ended with a PL-12
   launch. It had 518 bits at spawn and in the one period that ended with an
