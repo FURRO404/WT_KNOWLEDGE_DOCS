@@ -1949,7 +1949,8 @@ plus `NetMsg`. Engine classes keep the name of the engine source.
   the client). `0x517239f7` and `0xc15ae071` are also new and have no name.
   None of the four was seen in 31 battles of 2.63. [verified by hash, 2026-12]
 - `0x0655c599` is `VACServerToClientMsg` and `0x38b3dd81` is the reply class
-  `VACClientToServerMsg`: Valve Anti-Cheat data. The first was seen only in client
+  `VACClientToServerMsg`: anti-cheat data, most probably of Viking, not of
+  Valve Anti-Cheat (see [11](11-misc-game-info.md#anti-cheat-systems)). The first was seen only in client
   replays, to entity 1:1. Both classes are in the type 8 list of server replays
   too. [verified by FNV-1 hash; the client registers both in its VAC source
   file, static analysis of 2.61]

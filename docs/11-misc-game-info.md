@@ -9,6 +9,7 @@ This chapter holds notes about the game that fit no other chapter:
   audio, start-up arguments and Steam detection
 - the in-game chat: the menu chat (IRC), the battle chat, the chat commands,
   and the name privacy options
+- the anti-cheat systems that the game uses
 - the official changelog pages and the research tree economy
 
 ## Native Linux client binary toolchain
@@ -128,6 +129,45 @@ This chapter holds notes about the game that fit no other chapter:
   the host, but does not bring host text to the client. It also removes
   `WAYLAND_DISPLAY` from the environment of the client, so a `wl-paste` bridge
   that starts inside gamescope must get the host display name another way.
+
+## Anti-cheat systems
+
+- On PC the game uses two third-party systems next to each other: **BattlEye**
+  (kernel level, it replaced Easy Anti-Cheat in December 2024) and **Viking**
+  (ring 3, embedded in the game client). [documented:
+  <https://warthunder.com/en/news/10011>,
+  <https://wiki.warthunder.com/mechanics/anticheat>]
+- **`VAC` in the class and file names of the game most probably means Viking
+  Anti-Cheat, not Valve Anti-Cheat.** [inferred from the points below; no
+  official text that spells out the short name was found]
+  - Valve Anti-Cheat is Valve's automated cheat detection for VAC-secured
+    servers of games on Steam. [documented:
+    <https://help.steampowered.com/en/faqs/view/571A-97DA-70E9-FF74>]
+  - The Steam store page of War Thunder names only BattlEye as anti-cheat. The
+    game does not have the store category "Valve Anti-Cheat enabled", which
+    Counter-Strike 2 has. [verified 2027-01,
+    <https://store.steampowered.com/app/236390/War_Thunder/>]
+  - Gaijin names Viking and BattlEye as its current systems, and does not name
+    Valve. [documented: <https://warthunder.com/en/news/10011>]
+- Message exchange: the battle server sends `VACServerToClientMsg`, and
+  `VACClientToServerMsg` is the class for the answer
+  (see [03](03-replays.md), search for the class names). They are part of the
+  game's own network protocol. The client's receive handler counts the
+  messages and hands the bytes to an embedded module interface, with no call to
+  the Steam API. So no relay to Steam was found. [static analysis, Linux client
+  2.61.0.44]
+- Steam and non-Steam launches: no Steam condition was found in that code, and
+  Gaijin describes Viking as part of the client, not of Steam. So both kinds of
+  launch probably take part. [inferred, not tested]
+- Linux: the module interface in the native client is a set of empty functions,
+  so only BattlEye is active there as client-side anti-cheat. [the empty
+  functions: static analysis, 2.61.0.44; the conclusion: inferred]
+- The `[BEAC]` lines in the client log belong to BattlEye. The client has
+  separate update steps for the two systems, `anticheat_update` and
+  `anticheat_vac_update`. [static analysis, 2.61.0.44]
+- BattlEye is required in the modes without markers, and from battle rating 4.7
+  in Air Arcade, Air Realistic and Ground Arcade battles. [documented:
+  <https://wiki.warthunder.com/mechanics/anticheat>]
 
 ## User sights folder
 

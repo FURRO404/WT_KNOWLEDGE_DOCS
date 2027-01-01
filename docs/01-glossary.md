@@ -936,6 +936,9 @@ term that no chapter covers has no link.
   argument. See [11](11-misc-game-info.md).
 - **BattlEye**: the anti-cheat that the client loads, also on Linux
   (`BEClient_x64.so`). See [11](11-misc-game-info.md).
+- **Viking**: the second anti-cheat, embedded in the PC client. `VAC` in the
+  game's class names most probably means Viking Anti-Cheat, not Valve
+  Anti-Cheat. See [11](11-misc-game-info.md#anti-cheat-systems).
 - **gamescope**: a nested compositor. The game keeps its focus inside it, so it
   continues to draw. See [11](11-misc-game-info.md).
 - **FMOD**: the audio engine of the client. Its audio stream is `FMOD Audio`.
