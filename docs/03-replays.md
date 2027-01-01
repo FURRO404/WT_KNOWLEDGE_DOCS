@@ -74,8 +74,8 @@ authority. The struct uses `#pragma pack(push, 1)`, so there is no padding.
 | 684 | `uint32` | `footer_blk_offset` | Byte offset of the results/footer BLK. It is 0 when the file has no results block. |
 | 688 | `uint64` | `difficulty_part_1` | Difficulty settings, part 1. See the bit table below. |
 | 696 | `uint64` | `difficulty_part_2` | Difficulty settings, part 2. |
-| 704 | `char[20]` | `unk0` | Unknown. |
-| 724 | `uint32` | `SessionType` | Session type. |
+| 704 | `char[20]` | `unk0` | Unused, always zero. The recorder does not write it and the 2.63 reader does not use it. |
+| 724 | `uint32` | `SessionType` | Unused, always zero (name from an old parser). |
 | 728 | `uint32` | `player_count` | Player count. |
 | 732 | `uint64` | `session_id` | Match identifier. Every part of one match shares it. |
 | 740 | `uint16` | `replay_part_number` | Ordinal of this file in a server replay part sequence. The client writes a `uint16`. Byte 741 (the old `unk1`) is its high byte. |
@@ -93,7 +93,7 @@ authority. The struct uses `#pragma pack(push, 1)`, so there is no padding.
 | 924 | `uint32` | `gameType` | Game type. |
 | 928 | `uint32` | `restoreType` | Restore type. |
 | 932 | `int32` | `playerNo` | Index of the player who recorded the file. A server replay uses the sentinel `0x80000000`. |
-| 936 | `uint32` | `unk4` | Unknown. |
+| 936 | `uint32` | `unk4` | Unused, always zero. |
 | 940 | `uint32` | `numAttempts` | Attempt count. |
 | 944 | `uint32` | `maxAttempts` | Maximum attempts. |
 | 948 | `bool` | `isAttempts` | Attempts flag. |
@@ -170,7 +170,8 @@ globals. [verified, Linux client 2.59, static analysis]
 - `isAttempts` (948) is set to `restoreType == 0`.
 - The recorder does not write offsets 704–723 (`unk0`), the `uint32` at 724
   (`SessionType`), 752–774, 936 (`unk4`) or 952–963. They were zero in all
-  792 server parts of 68 matches. The other new fields were also checked on
+  792 server parts of 68 matches, and in 1,537 more parts of 112 battles of
+  2.61 and 2.63 [verified, 2027-01]. The other new fields were also checked on
   these files: byte 741 was 0 in all of them, the largest part number was 27,
   the `uint32` at 748 agreed with the `uint16` in all of them, and byte 951
   was 1 in all of them. [verified, 2026-10]
@@ -1450,8 +1451,10 @@ same bytes. [verified, 2026-11]
   `bool`, position, two 24-bit values, `bool`, `uint8`, `uint32`. The
   server sends about 46 more bits that the game client does not read.
 - `0x5ef9d823` (unnamed, sent with each shell explosion): `bool`, two
-  `uint32`, entity id, position, two `uint32`, an entity id list, a `Point3`
-  list, an entity id list.
+  `uint32`, entity id, position, two `float`, an entity id list, a `Point3`
+  list, an entity id list. The second `float` is the square of the first
+  (63,016 of 63,016); the first is 0 for most shells, else 16 to 209, probably
+  a radius in metres. [verified relation, 2027-01]
 - `EventShipAddBreachNetMsg`: part ids, `uint32`, `uint16`, position,
   normal, `float`, `uint16`, `uint32`. `EventDoAmmoExplodeNetMsg`: 2 `bool`,
   position, 11 more 32-bit values.
@@ -1839,12 +1842,14 @@ plus `NetMsg`. Engine classes keep the name of the engine source.
 
 - `EventDamagePartKilledNetMsg` goes to the unit entity. The body is a
   `uint16` local part id, a `uint16` global part id, and two more bytes
-  (`00 00` in 4,658 messages, `ff ff` in 2,070, other values in a few).
+  (the HP before the hit, see below).
 - `EventDamagePartRestoredNetMsg` (repair) has the same two ids, then a
   `float` (the restored part HP fraction, for example 0.7 or 1.0).
 - `EventRepairSystemNetSyncNetMsg` goes to the unit entity. Its body is 13
   bytes: `uint32` 0, `float` start delay, `float` remaining repair time in
-  seconds, then one byte (`00` or `80`). [verified, 60,679 of 60,679
+  seconds, then one bit (`00` or `80`; in another parser the bit is named
+  `repairWithoutModsOnly` and the first field is the toolkit count, not
+  checked). [verified, 60,679 of 60,679
   messages in 80 ground battles of game 2.61, 2026-11]
   - When repair is pressed it sends delay 1.5 and remaining -1.
   - After the delay the remaining time counts down by 1 s each second and
@@ -1861,9 +1866,13 @@ plus `NetMsg`. Engine classes keep the name of the engine source.
   vehicle in 0xF0C2 (7,942 of 7,942). On one vehicle a local id always has
   the same global id (2,123 of 2,123 pairs). The same global id occurs on
   many vehicles with different local ids.
-- Each part kill comes as two `EventDamagePartKilledNetMsg` at the same
-  millisecond. One has the tail `00 00`, the other `ff ff` or another
-  `uint16`. The meaning of the tail is not known.
+- The last `uint16` is the HP of the part just before this hit, as a fraction
+  × 65,535. So 65535 = a part with full HP, and 0 = a part that was dead
+  already (a dead part that is hit again sends the message again, often
+  several at one millisecond). Check: the first non-zero value after a repair
+  to less than full HP was the restored HP in 204 of 258 cases (0.7 gives
+  45875), and lower in the other 54, never higher. [verified, 93,521 messages
+  of 112 battles, 2027-01]
 
 **Part names.** The global part id is an index into a list of part names.
 The game makes this list from `config/damagemodelparts.blk` in
@@ -2124,19 +2133,19 @@ Names, read from the 2.61 client registration calls (id name:wire form). Every i
 
 Base unit (kinds 0, 1, 9, 10): 2 dummyVarForCrewLayout, 5 dummyVarForMissionAddText (2 strings), 6 visualReloadProgress u8 (gone in 2.63), 7 briefMalfunctionState u16, 8 bombDelayExplosion f32, 9 delayWithFlightTime bool, 10 rocketFuseDist f32, 11 dummyForDeathInfo, 12 lastContactFrom vec3, 13 lastContactTo vec3, 14 lastContactTimeRel f32, 15 repairAssistee eid, 16 repairAssistant eid, 17 invulnerable bool, 18 enableGunners u8, 19 vulnerableByUnitUId int, 20 dummyForUnitFlags u32, 21 lowRateUnitFlags int, 22 unitState u16, 23 unitArmyNo u8, 24 stealthRadiusSq f32, 25 stealthArmyMask u8, 26 scoutStartTime f32, 27 scoutCooldown f32, 28 prepareRepairAssisteeTime f32, 29 nextUseArtilleryTime f32, 30 killer, 31 lastContactTime f32, 32 maskingFactor f32, 33 isAlternativeShotFreq bool, 34 isNeedRepairHelp bool, 35 prepareRepairAssistantTime f32, 37 prepareRepairCooldownsTime f32, 38 repairCooldowns bool, 39 fpvShellCameraControlEnabled bool, 40 curNightVisionMode int, 43 allowBailout bool, 45 extinguishAssistee eid, 46 extinguishAssistant eid, 47 prepareExtinguishAssistantTime f32, 48 isNeedExtinguishHelp bool, 49 supportPlanesCount int, 50 supportPlaneCatapultsFuseMask u8, 51 timeToNextSmokeScreen f32, 52 smokeScreenCount u8, 53 smokeScreenActived bool, 54 brokenTurretDriveJammedTime vec3, 55 brokenTurretDriveSpeed f32, 56 brokenTurretDriveMult f32, 57 isBreechDamaged bool, 58 hasModuleEffectsToRepair bool, 59 moduleEffectsRepairAtTime f32, 60 farthestExitZoneId int, 61 fuseModeIndex int, 62 lastBuildingTime f32, 63 crewStatMult f32, 64 enableCiwsGunners u8.
 
-Aircraft (kind 0): 67 timeRepair f32, 68 repairTimer f32, 69 timeToRearm f32, 71 persistentAerobaticsSmoke bool, 79 brokenPropFlags u8, 80 wingBreakRnd u8, 82 extThrustMult f32, 83 timeToRefuel f32, 84 timeToSurrender f32, 86 isOnAirfieldAndCanRearmedVal bool, 87 persistentAerobaticsSmokeId int, 88 ignoreCollisionDamage bool, 89 childUnit eid, 90 parentUnit eid, 92 droppedPlaneYawPitch vec3, **93 new in 2.63, no name** (u8 n, then n x 64 bits; n is 0 in 97% of the records; meaning not known).
+Aircraft (kind 0): 67 timeRepair f32, 68 repairTimer f32, 69 timeToRearm f32, 71 persistentAerobaticsSmoke bool, 79 brokenPropFlags u8, 80 wingBreakRnd u8, 82 extThrustMult f32, 83 timeToRefuel f32, 84 timeToSurrender f32, 86 isOnAirfieldAndCanRearmedVal bool, 87 persistentAerobaticsSmokeId int, 88 ignoreCollisionDamage bool, 89 childUnit eid, 90 parentUnit eid, 92 droppedPlaneYawPitch vec3, **93 dummyVarForCrashDeformImpacts** (new in 2.63, see "Crash and explosion marks" below).
 
 Ground model (kind 1, tank and ship): 67 isUnderwater bool, 68 underwaterTime f32, 69 superArtilleryCount u8, 70 camoGamma f32, 72 scorched bool, 73 healingCrewPart u16, 74 timeToHealingCrew f32, 75 gunnerTargetingQuality f32, 76 gunnerTargetingSpeedYawMult f32, 77 gunnerTargetingSpeedPitchMult f32, 78 timeToRearmNextBullet, 79 timeToRearmNextSecondaryBullet, 80 timeToRearmNextRocket, 81 timeToRearmNextSmokeGrenade, 85 timeToRearmNextTorpedo, 86 timeToRearmNextBomb, 87 timeToRearmNextMine (all f32), 88 playAnimId int, 89 timeToRearmNextMachineGun, 90 timeToRearmNextCoaxialGun, 91 timeToRearmNextMortar, 92 engineBrokenCooldownTimer, 93 transmissonBrokenCooldownTimer (f32), 96 batteryCharge f32, 97 deathEffectFireAmmo, 98 deathEffectOpenHatches, 99 deathEffectFireTotal, 100 deathEffectBarrelDown, 101 deathEffectCutAttaches, 102 isOpticRaised, 103 moveSysTraceRI (bool), 104 stealthCharge f32, 105 stealthEnabled bool, 106 stealthAnimTimer f32, 109 maxSpeedMult f32, 110 maxPowerMult f32, 111 fullExploded bool, 112 currentTriggerNo int, 113 isSpawnCamper bool, 114 sensorsExRefl u8, 115 deathEffectDamaged bool, 126 dummyVarForRearmState, 127 dummyVarForIndependentRearm (u32 list), 129 isEnableAlternativeTankControl bool.
 
 Tank level 3: 134 irProjectorEnabled bool, 135 dummyVarForTerraform, 136 sightDistance f32, 137 dummyVarForWeaponCooldown (u32 n, n x {u32, f32, u32}), 138 dummyVarForTrackDamage (2 bool), 140 gunnerAvailableTime f32, 192 rageScannerActive bool, 193 isCrewRegenerating bool.
 
-Ship level 3: 132 shouldDieAndFlip, 133 isPeriscopeEnabled, 134 periscopeCanBeEnabled (bool), 135 timeToKraken f32, 136 curTriggerGroup int, 137 isGrounded bool, 138 isSeparatedEnginesControl, 139 isVeryFewCrew (bool), 140 speedBoosterTime f32, 141 speedBoosterCount u8, 142 speedBoosterActivated bool, 143 speedBoosterStartTime f32, 144 metapartsRepairProgress f32, 145 oxygenAmount f32, 146 isElectronicWarfareActive, 147 isAbovePeriscopeDepth (bool), **148 dummyVarForPatches** (fields not known, see below), 149 arePriSecTriggersCombined, 150 isCapturedByAsm (bool), 151 selectedEnemyBuoyancy int, 152 dummyVarForCrewLayoutInit u16, 153 isCoverDestroyed bool, 154 dummyVarForCapturers (eid list), 155 dcExplosionDepth f32, 156 lastCiwsActivateTime f32.
+Ship level 3: 132 shouldDieAndFlip, 133 isPeriscopeEnabled, 134 periscopeCanBeEnabled (bool), 135 timeToKraken f32, 136 curTriggerGroup int, 137 isGrounded bool, 138 isSeparatedEnginesControl, 139 isVeryFewCrew (bool), 140 speedBoosterTime f32, 141 speedBoosterCount u8, 142 speedBoosterActivated bool, 143 speedBoosterStartTime f32, 144 metapartsRepairProgress f32, 145 oxygenAmount f32, 146 isElectronicWarfareActive, 147 isAbovePeriscopeDepth (bool), **148 dummyVarForPatches** (see below), 149 arePriSecTriggersCombined, 150 isCapturedByAsm (bool), 151 selectedEnemyBuoyancy int, 152 dummyVarForCrewLayoutInit u16, 153 isCoverDestroyed bool, 154 dummyVarForCapturers (eid list), 155 dcExplosionDepth f32, 156 lastCiwsActivateTime f32.
 
 Other kinds: 3: 2 isVisible, 4 dummyVarForChangeTm. 4: 2 curEnabledTime, 3 curZoneIntegrity, 4 dummyVarForChangeArea, 5 hudNumber. 5 (zone, by zone class): 2 armyNo, 3 flags, 67 mpTimeX100 / curZoneIntegrity / showOnTacticalMap, 68 conqTeam / reloadExplosives, 69 iconIdx, 70 dummyVarForCapturers, 71 dummyVarForCapturePart, 72 dummyVarForNumOfActiveCapturers. 6: 2 army, 3 missionObjective, 4 active, 5 visibilityTeamMask, 6 dummyVarForModules. 8: 2 status, 3 extendedEnding, 4 timeLeft, 5 targetPlayerId, 6 starterPlayerId, 7 targetPos, 8 timeToSwitchTarget, 9 customTimerValue. 11 object 0x5801: 2 timeToStayInRespawn, 3 countDownTimer, 4 state, 5 defaultTeam. 11 object 0x5804 (GeneralState): 2 lastSuperArtilleryTime, 3 battleAreaChangeTime, 4 battleAreaChangeToId, 5 useCustomSuperArtillery, 6 timeLeft u16, 7 dummyForBombingEvent, 8 customState (BLK), 9 forcedMapCellsAir, 10 forcedMapCellsGround, 11 dummyForUnlimitedControlEvent, 12 waterWindStrengthClamp, 13 weatherEffectsDummyVar, 14 dummyForExitZonesSettings, 15 dummyForMapTimers, 16 totalDomTeam, 17 totalDomTime, 18 totalDomMult. 0x5808: 2 teamAvgEloRatings (3 floats). 12: 2 dummyVarForEmitters. 13: 2 dummyVarForEvents. 15 team: 2 score, 3 tickets, 4 orderCooldownTotal, 5 orderCooldownLeft, 6 spawnScore f32, 7 roundScore f32. 16/17: 3 dummyVarForDamagedStateReflection, **4 dummyVarForDecorMask** (u8, varint n, n-bit mask: the decoration mask, pairs with 0xF14C; reads exactly on all records). 18: 2 reflectionHandlerVariable. 20: 2 score f32, 3 ordersUsed u8 (2.61 only). 21: 2 visible, 3 forTeam. 22: 2 areaFlags, 3 mapVisibilityDist. 25: 2 dummyVarForAmmoPartsMask.
 
-Player (kind 14): 2 uid, 3 invitedNickName, 4 nickLocKey, 5 clanTag, 6 title, 7 publicFlags, 8 decals (BLK), 9 team, 10 countryId, 11 memberId, 12 customState (BLK), 13 score u16, 14 dummyForSupportPlanes, 15 dummyForCrewUnitsList, 16 disabledByMatchingSlots, 17 brokenSlots, 18 wasReadySlots, 19 spareAircraftInSlots, 20 ownedSlots, 21 classinessMark, 22 timeToRespawn, 23 timeToRespawnInCoop, 24 forcedRespawn, 25 timeToKick, 26 guiState, 27 spectatedModel eid, 28 dummyForCountUsedSlots, 29 dummyForSpawnCosts, 30 dummyForSpawnDelayTimes, 31 dummyForKillStreaksProgress, 32 stateRefl u16, 33 squadScore, 34 ownedUnitRef, 35 controlledUnitRef, 36 supportUnitRef, 37 wreckedPartShipUnitRef, 38 dummyForRoundScore, 39 dummyForPlayerStat, 40 dummyForFootballStat, 41 realNick, 42 squadronId, 43 forceLockTarget u16, 44 cachedIsAutoSquad, 45 nickFrame, 46 missionSupportUnitRef, 47 missionSupportUnitEnabled, 48 rageTokens u16, 50 numFreeSpareUsed, **51 new in 2.63, no name** (32 bits, 0 in the samples; 40,180 records).
+Player (kind 14): 2 uid, 3 invitedNickName, 4 nickLocKey, 5 clanTag, 6 title, 7 publicFlags, 8 decals (BLK), 9 team, 10 countryId, 11 memberId, 12 customState (BLK), 13 score u16, 14 dummyForSupportPlanes, 15 dummyForCrewUnitsList, 16 disabledByMatchingSlots, 17 brokenSlots, 18 wasReadySlots, 19 spareAircraftInSlots, 20 ownedSlots, 21 classinessMark, 22 timeToRespawn, 23 timeToRespawnInCoop, 24 forcedRespawn, 25 timeToKick, 26 guiState, 27 spectatedModel eid, 28 dummyForCountUsedSlots, 29 dummyForSpawnCosts, 30 dummyForSpawnDelayTimes, 31 dummyForKillStreaksProgress, 32 stateRefl u16, 33 squadScore, 34 ownedUnitRef, 35 controlledUnitRef, 36 supportUnitRef, 37 wreckedPartShipUnitRef, 38 dummyForRoundScore, 39 dummyForPlayerStat, 40 dummyForFootballStat, 41 realNick, 42 squadronId, 43 forceLockTarget u16, 44 cachedIsAutoSquad, 45 nickFrame, 46 missionSupportUnitRef, 47 missionSupportUnitEnabled, 48 rageTokens u16, 50 numFreeSpareUsed, 51 spawnScoreOverflow int (new in 2.63, 0 in all 40,180 records).
 
-##### Kind 12 `dummyVarForEmitters` [layout verified on 61,450 records of 16 battles, 2.61 and 2.63; meaning of the values unknown]
+##### Kind 12 `dummyVarForEmitters` [layout verified on 61,450 records of 16 battles, 2.61 and 2.63; slot groups 2027-01]
 - 12:2 is the emitter variable of aircraft, 13:2 the event variable of ground units and ships.
 - One kind 12 object per aircraft (extended uid = the aircraft entity); tanks have none in these battles.
 - Wire: `u8` n, n x `u32` (little-endian: bits 0-6 a small value, bits 7 and up a slot index), then 128 bits. Size is always 136 + 32 n bits.
@@ -2145,24 +2154,65 @@ Player (kind 14): 2 uid, 3 invitedNickName, 4 nickLocKey, 5 clanTag, 6 title, 7 
 - The slots are in ascending order and below 163. The 128-bit tail is 4 `uint32` masks. In the third only bits 0-19 are used, in the fourth only bit 0 (61,450 of 61,450).
 - The tail is 0 in 70% of records; else it holds small per-byte values (for example `00000000 4000 4400 ...`, `01000000 ...`).
 
+- Slot groups, from the client code and a count on 2,129 aircraft with a known engine count (length of 0xD047):
+
+| Slots | Meaning | Evidence |
+|---|---|---|
+| 105–120 | fire and smoke of engine 0–15 | verified: with 1 engine the highest used slot was 105 (563 of 578), with 2 engines it was at most 106 (739 of 751) |
+| 147–162 | a second effect per engine 0–15 (value 1), probably the afterburner flame | verified per engine, effect probable |
+| 89–104 | 16 parts that can burn, not engines; probably fuel tanks | burning verified in the client, part type probable |
+| 121–130 | 10 more parts that can burn | client only, never used in the data |
+| 0, 1 | left and right, value 0 or 1; probably the trails at high g (client nodes `emtr_inversion_l`, `emtr_inversion_r`) | probable |
+
+- Tail masks: mask 0 bits 0–15 = slot 105 + i burns, mask 1 bits 0–15 = slot 89 + i burns, mask 2 bits 0–9 = slot 121 + i burns. When a bit goes off the client ends that fire, and the aircraft stops burning when no fire is left. Bits 16–31 of masks 0 and 1 and bits 10–19 of mask 2 are a second on/off value of the same parts, and mask 3 bit 0 is one value for the aircraft; their meaning is not known. [client code, 2027-01]
+- Values in 89–130 go from 1 to 6. They select the effect; which number is which effect is not known.
+
 ##### Kind 13 `dummyVarForEvents` [layout verified on 102,127 records of 16 battles, 2.61 and 2.63, 2026-12]
 - Effects on ground units and ships, probably fires and smoke. 32 slots in order. Each slot is one present bit and, when it is set: a bit `extinguishing`, `int32` preset id, `uint16`, 3 `float`, a 24-bit packed direction, `uint8` n, n bits. n was 0 or 56.
 - So an empty record has 32 bits and each used slot adds 177 + n bits. Every record read to its last bit.
 - The preset id was 0 to 52. The `uint16` was often 65535. The 3 `float` are small numbers, probably a point on the unit in metres (the first up to 124 on ships).
 
 ##### Player score and statistics [verified, 2026-12, against the results BLK]
-- 14:38 `dummyForRoundScore`: `int32` score, `uint8` count, that many `int32`. The count is 45 in 2.61 and 49 in 2.63. The sum of the words is the score (19,202 of 19,202). So the words are the parts of the score. Which part is which is not known.
-- 14:39 `dummyForPlayerStat`, 432 bits, `int16` unless noted: 0 kills (aircraft), 1 teamKills, 2 deaths, 3 groundKills, 4 humanKills, 5 navalKills, 6 aiKills, 7 aiGroundKills, 8 aiNavalKills, 9 unknown, 10 assists, 11 captureZone, 12 damageZone (`int32`), 13 destroyZone (`int32`), 14 spawnScore (`uint16`), 15 and 16 unknown, 17 scoutKills, 18 awardDamage (`int32`), 19 unknown, 20 airSevereDamage, 21 shipSevereDamage, 22 missileEvades, 23 shell interceptions.
+- 14:38 `dummyForRoundScore`: `int32` score, `uint8` count, that many `int32`. The count is 45 in 2.61 and 49 in 2.63. The sum of the words is the score (19,202 of 19,202). The words are the parts of the score, see the table below.
+- 14:39 `dummyForPlayerStat`, 432 bits, `int16` unless noted: 0 kills (aircraft), 1 teamKills, 2 deaths, 3 groundKills, 4 humanKills, 5 navalKills, 6 aiKills, 7 aiGroundKills, 8 aiNavalKills, 9 deaths that do not count against the respawn limit, 10 assists, 11 captureZone, 12 damageZone (`int32`), 13 destroyZone (`int32`), 14 spawnScore (`uint16`), 15 and 16 not read by the client (always 0), 17 scoutKills, 18 awardDamage (`int32`), 19 deaths that do not count against the respawn limit, 20 airSevereDamage, 21 shipSevereDamage, 22 missileEvades, 23 shell interceptions.
 - The last values in the stream are equal to the results BLK for all 240 players of 9 battles. Non-zero values were seen for 0, 1, 2, 3, 6, 7, 10, 11, 12 and 22. The names of the others are probable.
+- Word 9: the client compares `deaths − word 9` with the respawn limit. It was 1 three times, else 0. [client code, 2027-01]
+- Word 19 is −1 while the player is in the battle. After that it is the mission time in seconds at which the player was last in it. The client uses the current mission time when the word is negative. [client code and 3,594 changes in the data, 2027-01]
+- Non-zero values were also seen in 8, 9, 13, 17, 19, 20, 21 and 23. Words 4, 5, 14, 15, 16 and 18 were always 0 in about 200 battles.
+
+**Parts of the score (words of 14:38).** The index is the script enum `EXP_EVENT_*` of the client. Its TOTAL is 45 in 2.61 and 49 in 2.63, the same as the word count. [client code, 2027-01]
+
+| Index | Names in order |
+|---|---|
+| 0–6 | LANDING, TAKEOFF, CAPTURE_ZONE, DESTROY_ZONE, SIGHT, KILL (aircraft), KILL_GROUND |
+| 7 | no name, never used |
+| 8–15 | SESSION_AWARD, ROUND_AWARD, CRITICAL_HIT, KILL_BY_TEAM, INSURANCE_RETURN, HIT, ASSIST, BATTLETIME |
+| 16–23 | STREAK, DAMAGE_ZONE, OVERKILL, BATTLETROPHY, INEFFECTIVE_HIT, RESPAWN, OBJECTIVE, RACE_FINISHED |
+| 24–31 | UNIT_DAMAGE, SCOUT, SCOUT_CRITICAL_HIT, SCOUT_KILL, SCOUT_KILL_UNKNOWN, TIMED_AWARD, DEATH, MISSION_ACTION |
+| 32–39 | HELP_TO_ALLIES, EXPENSES_COMPENSATION, SKILL_BONUS, SEVERE_DAMAGE, MISSILE_EVADE, SHELL_INTERCEPTION, RETURN_SPAWN_COST, KILL_HUMAN |
+| 40–44 | SECTOR_CAPTURE, SUPPLIES_DELIVERY, SUPPLIES_RETURN, SUPPLIES_DESTROY, SUPPLIES_ESCORT |
+| 45–48 (2.63) | PASSENGERS_DELIVERY, RESUPPLY_BOX_PLACEMENT, RESUPPLY_BOX_USE, GARRISON_KILL |
+
+Check in 99 battles, a word grows within 150 ms of its event: capture with `captureZone` 287 of 287, assist 373 of 373, death 1,421 of 1,421, shell interception 39 of 39, severe damage with 0xF157 601 of 601, destroyed zone 96%, damaged zone 87%. Air kills match in at least 91%, ground kills (players and AI) in 96%. Words seen non-zero: 2, 3, 5, 6, 10, 13, 14, 17, 24, 25, 26, 27, 30, 32, 35, 37. [verified, 2027-01]
 
 ##### Still raw
-- 0:93 (2.63, no name): u8 n + 64 n bits (63,756 of 63,756). n goes up to 26 or more. The 64 bits are not decoded.
-- 1:148 ship `dummyVarForPatches`: u8 n + 129 n bits in 98% of the records (all 3,748 in a 2.63 sample). In 2% of one 2.61 naval battle 8 to 32 more bits follow. Fields unknown.
 - 1:137 tank `dummyVarForWeaponCooldown` is solved: u32 n, n x {u32, f32, u32} reads every record of 2.61 and 2.63. On ships the same id is a bool, so a reader must know the unit type; the ids in one record do not always tell it.
 - 6:6 `dummyVarForModules`: 2.61 form is bit, bit, [5 x u32] (2 or 162 bits); 2.63 has one more bit (3 or 163 bits). The 2.61 reader fails on all 2.63 records (3,532 + 27,634).
 - 11:7 `dummyForBombingEvent`: always 40 zero bits.
 - 11:8 `customState` is solved: varint byte length + binary BLK. Nothing follows in a third of the records and 7 more bits follow in the others (1,030 of 1,030 in samples of 2.59 and 2.63).
-- 14:51 (2.63, no name): 32 bits, always 0 in 10,274 records.
+
+##### Crash and explosion marks on the hull [verified, 2027-01]
+- 0:93 aircraft `dummyVarForCrashDeformImpacts` (2.63): the dents of ground contacts and collisions. `u8` n (the client keeps at most 32), n × `uint64` little-endian. Name and bit layout are from the client.
+
+| Bits | Meaning |
+|---|---|
+| 0–7 | strength / 255 |
+| 8–15, 16–23 | y and x of an octahedral direction: 7 bits / 127, top bit = sign. z = 1 − abs x − abs y; if z < 0 fold as usual, then normalize |
+| 24–36, 37–49, 50–62 | z, y, x of the point in the aircraft frame: 12 bits × 32/4095 m, top bit = sign |
+| 63 | 0 |
+
+- Data: 246,834 records of 2.63, all with the exact size, 97% empty. All points are inside aircraft size (x −13.4 to 17.2 m, y −7.4 to 11.7 m, z −7.6 to 13.6 m). Points of one contact share direction and strength. A belly landing gives points about 1 m under the centre with direction (0, −1, 0).
+- 1:148 ship `dummyVarForPatches`: the explosion marks on a ship. Varint n, then n × {`uint32`, varint, varint × 20/65535 m size, 3 × `int16` × 500/32767 m position in the ship frame, 24-bit packed direction, 1 bit}. The varints explain records that look 8 to 32 bits longer than 129 n. 29,150 records of 2.63 and 4,163 of 2.61 (4 battles) read to the last bit. The list only grows. Sizes were 0.26 to 7.8 m. The `uint32` was always 0xFFFF0004, the first varint 32 or 34 and the last bit 1; their meaning is not known.
 
 ### 2.4c Other MPI messages
 
@@ -2554,7 +2604,13 @@ model). [verified, 2026-10]
   offset 31 quaternion (4 × `float`), offset 47 velocity (3 × `double`, equal
   to the position difference), offset 71 the tick again.
 - 0xF0F7 (124 bytes, every 4 s): offset 7 tick, offset 11 position
-  (3 × `double`), offset 35 quaternion. The rest is not decoded.
+  (3 × `double`), offset 35 quaternion, then `float` × 3 each from offset
+  51: velocity, angular velocity, angular acceleration, acceleration, added
+  force, added moment (the last four always 0). Then 1 bit asleep (1 on
+  13,088 of 14,780) and 1 bit + [7 bits] controls tick difference. Offset 5 is
+  a varint bit count, 930 or 937. The velocity equals 0xF0F8 of the same tick
+  in 243 of 255 cases. The names of the zero vectors are from another parser.
+  [verified, 14,780 messages, 2027-01]
 
 **0xF122 `TerraformPatchAlt` / 0xF123 `TerraformData`.** Object `0x5800`,
 ground battles. Ground deformation. Payload: varint bit length, `uint8` flag.
@@ -2781,7 +2837,8 @@ The two angles are constant per shell (props record). Only (0°, 40°), (40°,
   0xF15F, 0xF0C2 and 0xF09A / 0xF0CB / 0xF0CC (0xF13C on crits), and no death
   messages. 40–80 ms later the unit reflection sends `dummyVarForCrewLayout`
   with dead = 1 on the killed members; their float is a positive value (2.9 to
-  12.7 seen; meaning not known) while living members keep −1.0. A gunner or
+  12.7 seen), the seconds until another member takes the seat, while living
+  members keep −1.0. A gunner or
   commander loss also changes `gunnerTargetingQuality` and
   `gunnerTargetingSpeedYawMult` / `PitchMult`; an engine or transmission kill
   sets `engineBrokenCooldownTimer` / `transmissonBrokenCooldownTimer` to 30
@@ -2789,7 +2846,13 @@ The two angles are constant per shell (props record). Only (0°, 40°), (40°,
   `EventDamagePartRestoredNetMsg` and `isCrewRegenerating` = 1.
 - `dummyVarForCrewLayout` field `id` is the number of living crew (3,308 of
   3,308 layouts in 3 ground battles); a dead member's float counts down by
-  about 1 per second while the unit lives. The game HUD crew count follows
+  about 1 per second while the unit lives. When it reaches 0 another member
+  sits in the seat and his old seat becomes vacant (610 of 610 refilled
+  seats, median 0.04 s after the time). The first value of a member is the
+  number of the crew member in the seat, 255 = vacant. The second bit means
+  that the seat recovers health (probable). The last `float` of the layout is
+  −1, or a battle time 60 s ahead: the end of the healing cooldown (6 of 6).
+  [verified, 112 battles, 2027-01] The game HUD crew count follows
   `id`. [verified in the data, 2026-11]
 - The damage-model event stream is byte-equal in 0xF0C2 field 3 and 0xF0BC
   field 2 of the same kill. The replay hit view draws the shell path and the
@@ -2819,8 +2882,10 @@ bit and writes back byte-exact, 2026-11]
      points in the hit frame of 0xF0E9 (model frame, z mirrored). A[0] is the
      0xF0E9 hit point and A's dir the 0xF0E9 shell dir. Type 0 = entry into
      the part B[index]; type 2 (index 255) = a spall cone origin at a plate
-     exit; type 1 = a ricochet point (index into D); types 3 and 5 not known
-     (5 on most non-penetrations).
+     exit; type 1 = a ricochet point (index into D); type 3 = an entry
+     of list C (the counts of types 1 and 3 equal the lengths of D and C in
+     24,375 of 24,375 streams); type 5 = the point of an explosive hit; type 4
+     is rare (476 points), not known.
   2. B: `u8` n × {`zz16` local part id, bit, cf R, cf R, cf U1} — the parts
      the shell crossed, in order (B[0] = the 0xF0E9 part). The bit is 1 on the
      part that stopped the shell. The U1 value falls along the path (0.98 to
@@ -2856,6 +2921,23 @@ bit and writes back byte-exact, 2026-11]
      hits of 3 battles, the rest are a few ids higher) and the end, or bit 0 + `v16m1`, 5 strings (`v16` length + bytes), bit,
      cf N × 4. The three positions are the units' replay positions with y
      lower by 5.4 m (1,210 of 1,210 streams of one battle).
+  Tail fields [verified on 24,375 streams of 2.61 and 2.63, 2027-01]:
+  - second `v16m1` = turret index of the shooter (255 or −1 = none);
+  - `u8` 100 = buoyancy in percent, the next bit = the ship has a breach
+    (names from another parser);
+  - the two `v16` after the shooter position = living crew of the victim after
+    this hit (24,237 of 24,298 against `dummyVarForCrewLayout`) and the minimum
+    crew (2 on nearly all tanks);
+  - optional [`v16`, `v16`] and the optional ship block were never present;
+  - the raw point after the shot origin = velocity of the shell in m/s
+    (median 938; its direction is the line from origin to victim);
+  - the two cf R = yaw and pitch in degrees of the shooter's turret at the
+    shot (hull heading + yaw = shell azimuth within 2° in 11,073 of 11,147
+    shots with a yaw over 5°);
+  - the nested bit stream has one bit per crew seat of the victim (24,151 of
+    24,298). It is not the alive mask; the exact meaning is not known;
+  - the two 32-bit vectors = the orientation of the victim and the shooter.
+  H was empty in all of these streams.
   The tail's third value (`u8` result kind) sets the hit camera title: it is
   0 on every non-penetration (469 of 470) and ricochet (157 of 157) and 6, 4
   or 1 on kills (0 or 9 on penetrations without a kill). A ricochet stream
