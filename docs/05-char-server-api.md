@@ -910,6 +910,16 @@ the unit BLK alone misses them. Example: `us_m1a1_abrams_yt_cup_2019#yt_cup_2019
 blocks have `param: camo_skin_tex` and alpha 255 everywhere, so they cover the
 camouflage in full. [verified, 2027-01]
 
+A block with `param: camo_skin_tex` does not replace the texture it names: the
+stock texture stays, and the skin lies on the camouflage by its own alpha (the
+blend is in [08 section 2.6](08-vehicles-and-models.md)). A block without `param`
+is a plain replacement. 299 entries are for ground vehicles, and 670 of their
+colour blocks have the parameter. Most of those 670 have the wear mask of the
+stock texture as alpha, not 255, so the alpha does not say if a skin is a full
+paint. English names: `lang/unlocks_skins.csv` in `lang.vromfs.bin`, then
+`lang/regional_skins.csv` in `regional-lang.vromfs.bin`, then the `name` of the
+block. [verified on all ground entries, 2027-01]
+
 **"View in game"** on a Market page sends the item definition id to the running
 client (web RPC `market_view_item`). The client takes the `resource` of that
 item and previews it: for a UUID it first loads the list above. [read from the
