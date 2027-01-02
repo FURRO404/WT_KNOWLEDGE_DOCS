@@ -903,6 +903,12 @@ texture list; the others seen are decals. [verified, 2026-12]
 `<unit>#<skin>` with the same texture blocks. The files are at
 `https://dldata-aws.warthunder.com/production/<h[0:2]>/<h[2:]>.ddsx`, the same
 path as below `cache/content/`. [verified, 2026-12]
+These skins are not in the `skin` blocks of the unit BLK, so a list made from
+the unit BLK alone misses them. Example: `us_m1a1_abrams_yt_cup_2019#yt_cup_2019`
+("YouTube Cup 2019 camouflage"). Its five files are DXT1/DXT5 packed with Oodle
+(compression 3 in the top 3 bits of the DDSx flags). The body, turret and gun
+blocks have `param: camo_skin_tex` and alpha 255 everywhere, so they cover the
+camouflage in full. [verified, 2027-01]
 
 **"View in game"** on a Market page sends the item definition id to the running
 client (web RPC `market_view_item`). The client takes the `resource` of that
